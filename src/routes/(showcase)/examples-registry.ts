@@ -79,7 +79,7 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 		href: '/examples/data',
 		icon: '📊',
 		title: 'Data Structures',
-		description: 'Path-based data structure, custom separators, insert-result validation, and bulk branch operations (addBranch / removeBranch).'
+		description: 'Path-based hierarchy, display-value fallback, custom separators, insert validation, branch & node operations, expanded-state save / restore, and member mapping.'
 	},
 	{
 		href: '/examples/tree-editor',
