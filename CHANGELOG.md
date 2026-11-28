@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Fixed — a duplicate path keeps the first row (2026-11-28, = web-treeview)
+
+- Of two rows with the same path, `insertArray` (the `nodes` prop) and `addBranch` now keep the **first in input order** and report the later ones in `failed` (`Duplicate path: …`). Before, the rows were sorted first — siblings by label — so the survivor was whichever label sorted first, and `insertResult.failed` could name the row you expected to see. Unit test `insert-ops.test.ts`; `e2e/data.spec.ts` (its fixture now really sorts).
+
+### Changed — `idMember` / `pathMember` / `displayValueMember` default to `'id'` / `'path'` / `'displayValue'` (2026-11-28, = web-treeview)
+
+- `idMember` and `pathMember` were required and `displayValueMember` unset; they now default to web-treeview's names, so data shaped `{ id, path, displayValue }` needs no mapping. A node without the `displayValue` field falls through to `getDisplayValueCallback`, then `labels.noDisplayValue`, as before. Passing the props explicitly works as always.
+
 ### Added — `navigationPreset`: the WAI-ARIA arrow keys (2026-11-27, = web-treeview)
 
 - New prop `navigationPreset: 'classic' | 'wai-aria'`. `'classic'` (default) is the behavior so far: → opens a node and moves into it, ← goes to the parent without collapsing. `'wai-aria'` is the WAI-ARIA tree pattern screen-reader users expect: → on a closed node opens it and keeps focus, on an open node moves to its first child; ← on an open node collapses it and keeps focus, on a closed node or a leaf moves to the parent; `*` expands every sibling. Enter, Backspace, Space, Home / End and PageUp / PageDown are the same in both. Three new navigation methods carry it — `expandOrFocusFirstChild`, `collapseOrFocusParent`, `expandSiblings` — on `<Tree>`, the controller and `navigationOverrides`; type `NavigationPreset`. docs/accessibility.md; guarded by e2e/keyboard-nav.spec.ts (`?preset=wai-aria`).

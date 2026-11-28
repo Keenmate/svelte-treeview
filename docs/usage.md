@@ -9,8 +9,8 @@ Full Props, Methods, Events, and Snippets reference for `@keenmate/svelte-treevi
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `nodes` | `T[]` | **required** | The tree's data objects (flat, ltree paths). Bindable: input AND current state — after a mutation `bind:nodes` receives the tree's current data |
-| `idMember` | `string` | **required** | Property name for unique identifiers |
-| `pathMember` | `string` | **required** | Property name for hierarchical paths |
+| `idMember` | `string` | `'id'` | Property name for unique identifiers (same default as web-treeview) |
+| `pathMember` | `string` | `'path'` | Property name for hierarchical paths; a path must be unique — of two rows with one path the first in input order is kept, the other lands in `insertResult.failed` (`Duplicate path: …`) |
 | `sortCallback` | `(ctx: SortContext<T>) => LTreeNode<T>[]` (ctx = `{ nodes }`) | `undefined` | Orders the children of one parent (siblings) — called per parent, on the initial load too; the tree keeps parents before children |
 
 ### Data mapping properties
@@ -35,7 +35,7 @@ Full Props, Methods, Events, and Snippets reference for `@keenmate/svelte-treevi
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `displayValueMember` | `string \| null` | `null` | Property name for display text |
+| `displayValueMember` | `string \| null` | `'displayValue'` | Property name for display text; a node without that field falls through to `getDisplayValueCallback`, then `labels.noDisplayValue` |
 | `getDisplayValueCallback` | `({ node }) => string` | `undefined` | Function to get display value |
 | `searchValueMember` | `string \| null` | `null` | Property name for search indexing |
 | `getSearchValueCallback` | `({ node }) => string` | `undefined` | Function to get search value |

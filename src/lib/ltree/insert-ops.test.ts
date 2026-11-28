@@ -134,6 +134,25 @@ describe('insert / remove bookkeeping (review 2026-11-19 B19 / B20)', () => {
 		expect(names(tree)).toEqual(['A', 'B']);
 	});
 
+	it('of two rows with one path the FIRST in input order stays, even when the later label sorts first', () => {
+		const tree = createTree();
+		const first = { id: 1, path: '1', name: 'Zulu' };
+		const later = { id: 2, path: '1', name: 'Alpha' };
+		const result = tree.insertArray([first, later]);
+		expect(result.successful).toBe(1);
+		expect(result.failed.map((f: any) => f.originalData)).toEqual([later]);
+		expect(result.failed[0].error).toBe('Duplicate path: 1');
+		expect(names(tree)).toEqual(['Zulu']);
+
+		const branch = tree.addBranch('1', [
+			{ id: 3, path: '1.1', name: 'Yankee' },
+			{ id: 4, path: '1.1', name: 'Bravo' }
+		]);
+		expect(branch.count).toBe(1);
+		expect(branch.failed).toEqual([{ data: { id: 4, path: '1.1', name: 'Bravo' }, error: 'Duplicate path: 1.1' }]);
+		expect(names(tree, '1')).toEqual(['Yankee']);
+	});
+
 	it('removeNode drops the whole subtree from nodeCount', () => {
 		const tree = createTree();
 		tree.insertArray([

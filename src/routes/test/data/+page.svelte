@@ -117,7 +117,6 @@
 				idMember="id"
 				pathMember="path"
 				sortCallback={sortByName}
-				isSorted={true}
 				expandLevel={3}
 				bind:insertResult
 			>

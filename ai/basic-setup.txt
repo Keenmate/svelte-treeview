@@ -48,19 +48,19 @@ MINIMAL EXAMPLE
 
 REQUIRED PROPS
 --------------
-These props are required for the tree to work:
+Only `nodes` is required; the member names default to web-treeview's:
 
-| Prop | Type | Description |
-|------|------|-------------|
-| data | T[] | Array of data objects |
-| idMember | string | Property name for unique ID |
-| pathMember | string | Property name for hierarchical path |
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| nodes | T[] | — | Array of data objects (bindable: the tree writes its data back after a mutation) |
+| idMember | string | 'id' | Property name for unique ID |
+| pathMember | string | 'path' | Property name for hierarchical path (unique; a duplicate keeps the first row in input order, the rest land in insertResult.failed) |
 
 RECOMMENDED PROPS
 -----------------
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| displayValueMember | string | null | Property for display text |
+| displayValueMember | string | 'displayValue' | Property for display text (missing field → getDisplayValueCallback → labels.noDisplayValue) |
 | sortCallback | function | built-in | Orders one parent's children (called per parent) |
 | expandLevel | number | 0 | Auto-expand nodes to this depth (0 = roots only) |
 | treeId | string | auto | Stable id (needed for cross-tree clipboard/drag); init-only — a later change is ignored with a warning |

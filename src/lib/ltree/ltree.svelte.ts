@@ -154,6 +154,23 @@ export function createLTree<T>(
 	 * A data row → a detached node (path, parent path, segment, level, data, flags, hasChildren);
 	 * `error` instead when the row has no usable path (`insertArray` / `addBranch`).
 	 */
+	/**
+	 * Keep the FIRST row of each path (input order) and hand every later one to `onDuplicate`.
+	 * Runs before the insert sort — which orders siblings by label — so a duplicate no longer
+	 * depends on which row's label sorts first.
+	 */
+	function dropDuplicatePaths(nodes: LTreeNode<T>[], onDuplicate: (node: LTreeNode<T>) => void): LTreeNode<T>[] {
+		const seen = new Set<string>();
+		return nodes.filter((node) => {
+			if (!seen.has(node.path)) {
+				seen.add(node.path);
+				return true;
+			}
+			onDuplicate(node);
+			return false;
+		});
+	}
+
 	function rowToNode(row: T, index: number, separator: string): { node: LTreeNode<T>; error?: string } {
 		const node = createLTreeNode<T>();
 		node.treeId = _treeId || '';
@@ -511,6 +528,9 @@ export function createLTree<T>(
 				if (error) conversionFailures.push({ node, originalData: row, error });
 				else mappedData.push(node);
 			});
+			mappedData = dropDuplicatePaths(mappedData, (node) =>
+				conversionFailures.push({ node, originalData: node.data as T, error: `Duplicate path: ${node.path}` })
+			);
 			const conversionTime = perfEnd(`[${_treeId}] insertArray:conversion`, data.length);
 
 			perfStart(`[${_treeId}] insertArray:sort`);
@@ -1934,6 +1954,9 @@ export function createLTree<T>(
 				if (error) failed.push({ data: row, error });
 				else mappedData.push(node);
 			});
+			mappedData = dropDuplicatePaths(mappedData, (node) =>
+				failed.push({ data: node.data as T, error: `Duplicate path: ${node.path}` })
+			);
 
 			// Sort to ensure parents come before children
 			mappedData = this._sortForInsert(mappedData);

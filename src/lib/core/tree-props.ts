@@ -24,8 +24,8 @@ export const TREE_OPTION_DEFAULTS: Record<TreeOptionKey, unknown> = {
 
 	// Built into the ltree — a change re-inserts the data (TREE_LTREE_OPTIONS)
 	treePathSeparator: '.',
-	idMember: undefined,
-	pathMember: undefined,
+	idMember: 'id',
+	pathMember: 'path',
 	parentPathMember: undefined,
 	levelMember: undefined,
 	hasChildrenMember: undefined,
@@ -43,7 +43,7 @@ export const TREE_OPTION_DEFAULTS: Record<TreeOptionKey, unknown> = {
 	getAllowedDropPositionsCallback: undefined,
 	isCollapsibleMember: undefined,
 	getIsCollapsibleCallback: undefined,
-	displayValueMember: undefined,
+	displayValueMember: 'displayValue',
 	getDisplayValueCallback: undefined,
 	searchValueMember: undefined,
 	getSearchValueCallback: undefined,

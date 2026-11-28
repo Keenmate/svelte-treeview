@@ -140,7 +140,9 @@ test.describe('Insert Result and Validation', () => {
 		//   { path: '1.2',  name: 'Another Valid Child' }
 		//
 		// A duplicate path is reported as failed (rc17; it used to be dropped yet counted as
-		// successful). The first occurrence wins: the tree keeps 'Valid Child' at 1.1.
+		// successful). The first occurrence in INPUT order wins (2026-11-28): the tree keeps
+		// 'Valid Child' at 1.1 although the sort puts 'Duplicate Path' first (this tree sorts —
+		// no isSorted — so the fixture really exercises that).
 		await expect(nodeByPath(tree, '1')).toBeVisible();
 		await expect(nodeByPath(tree, '1.1')).toBeVisible();
 		await expect(nodeByPath(tree, '1.2')).toBeVisible();

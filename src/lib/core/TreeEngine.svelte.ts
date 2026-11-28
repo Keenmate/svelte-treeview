@@ -573,8 +573,10 @@ export interface NodeConfig {
 
 export interface TreeEngineProps<T> {
 	// MAPPINGS
-	idMember: string;
-	pathMember: string;
+	/** Property holding a node's unique id. Default `'id'` (= web-treeview). */
+	idMember?: string;
+	/** Property holding a node's materialized path. Default `'path'` (= web-treeview). */
+	pathMember?: string;
 	parentPathMember?: string | null | undefined;
 	levelMember?: string | null | undefined;
 	isExpandedMember?: string | null | undefined;
@@ -599,6 +601,8 @@ export interface TreeEngineProps<T> {
 	 *  Default `true`. */
 	isSortingEnabled?: boolean;
 
+	/** Property holding a node's label. Default `'displayValue'` (= web-treeview); a node without
+	 *  that field falls through to `getDisplayValueCallback`, then `labels.noDisplayValue`. */
 	displayValueMember?: string | null | undefined;
 	getDisplayValueCallback?: (ctx: NodeContext<T> & TreeCallbackContext<T>) => string;
 	/** UI strings — a partial object of flat `<elementType>.<name>` keys (short `messages.noData`
@@ -4440,8 +4444,8 @@ export class TreeEngine<T> {
 		const resolved = <K extends TreeOptionKey>(key: K) =>
 			resolveTreeOption(key, o[key]) as TreeEngineProps<T>[K];
 		return {
-			idMember: o.idMember,
-			pathMember: o.pathMember,
+			idMember: resolved('idMember'),
+			pathMember: resolved('pathMember'),
 			parentPathMember: o.parentPathMember,
 			levelMember: o.levelMember,
 			hasChildrenMember: o.hasChildrenMember,
@@ -4459,7 +4463,7 @@ export class TreeEngine<T> {
 			getAllowedDropPositionsCallback: this._withController(o.getAllowedDropPositionsCallback),
 			isCollapsibleMember: o.isCollapsibleMember,
 			getIsCollapsibleCallback: this._withController(o.getIsCollapsibleCallback),
-			displayValueMember: o.displayValueMember,
+			displayValueMember: resolved('displayValueMember'),
 			getDisplayValueCallback: this._withController(o.getDisplayValueCallback),
 			searchValueMember: o.searchValueMember,
 			getSearchValueCallback: this._withController(o.getSearchValueCallback),

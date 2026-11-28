@@ -59,9 +59,9 @@ type TreeMenuEntry<T> = TreeMenuItem<T> | MenuDivider | TreeAction;        // cr
 
 TREE_PROPS_REQUIRED:
 - nodes: T[] (bindable; input AND current state — the controller writes the tree's data back after a mutation via _reconcileNodesProp (microtask); Tree.svelte's isNodesEcho guard keeps the echo from re-inserting; getAllData removed)
-- idMember: string  
-- pathMember: string
-- sortCallback: (ctx: SortContext<T>) => LTreeNode<T>[]
+- idMember: string (default 'id') / pathMember: string (default 'path') / displayValueMember (default 'displayValue') — = web-treeview's defaults (2026-11-28; were required / unset). TREE_OPTION_DEFAULTS + TreeEngine._ltreeConfig resolved(). A missing displayValue field falls through to getDisplayValueCallback → labels.noDisplayValue.
+- DUPLICATE PATHS: insertArray / addBranch keep the FIRST row per path in INPUT order (dropDuplicatePaths, before _sortForInsert — the sort orders siblings by label, so the survivor used to depend on the labels); later rows → failed 'Duplicate path: <path>'. = web-treeview. Unit test insert-ops.test.ts; e2e/data.spec.ts (fixture /test/data insert tree has no isSorted, so the sort is exercised).
+- sortCallback: (ctx: SortContext<T>) => LTreeNode<T>[] — OPTIONAL (without it: orderMember, then display value)
 
 TREE_PROPS_KEY:
 - searchTerm (bindable)
