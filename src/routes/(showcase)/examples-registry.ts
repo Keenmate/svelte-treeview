@@ -20,9 +20,9 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 	},
 	{
 		href: '/examples/interaction',
-		icon: '🖱️',
-		title: 'Interaction',
-		description: 'Click behavior modes, multi-select with range selection, keyboard navigation, cascade checkboxes, and silent state restore.'
+		icon: '☑️',
+		title: 'Selection & Interaction',
+		description: 'The three-level selection model, click behavior, Ctrl/Shift multi-select, keyboard navigation with presets & key bindings, cascade checkboxes + value policy, silent state restore, the copy / cut / paste clipboard, and disabled / read-only.'
 	},
 	{
 		href: '/examples/drag-drop',
