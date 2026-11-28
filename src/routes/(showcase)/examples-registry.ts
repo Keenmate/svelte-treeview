@@ -34,7 +34,7 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 		href: '/examples/context-menu',
 		icon: '📋',
 		title: 'Context Menu',
-		description: 'Right-click context menus with icons, disabled states, dividers, and dynamic items.'
+		description: 'Right-click menus — the callback approach (items, submenus, named dividers, disabled / hidden items, built-in actions), custom rendering, position offsets, and full CSS customization.'
 	},
 	{
 		href: '/examples/icons',
