@@ -1905,7 +1905,13 @@ export function createLTree<T>(
 			});
 		},
 
-		/** Position `nodes` (already children of the target's parent) right before / after `target`. */
+		/**
+		 * Position `nodes` (already children of the target's parent) right before / after `target`.
+		 * A position is kept only where the data can hold it or nothing re-sorts (= web-treeview):
+		 * `orderMember` → order values between the neighbours, then the sort; sorting disabled →
+		 * placed directly; otherwise (auto-sort without an order field) the siblings just re-sort —
+		 * an exact spot would only last until the next re-sort anyway.
+		 */
 		_placeNextTo(nodes: LTreeNode<T>[], target: LTreeNode<T>, position: 'before' | 'after'): void {
 			const parentPath = target.parentPath || '';
 			const parent = parentPath ? this.getNodeByPath(parentPath, root) : root;
@@ -1917,8 +1923,11 @@ export function createLTree<T>(
 					this.refreshSiblings(parentPath);
 					return;
 				}
+			} else if (this.isSortingEnabled) {
+				this.refreshSiblings(parentPath);
+				return;
 			}
-			// No orderMember / sorting disabled: place directly next to the target.
+			// Sorting disabled: place directly next to the target.
 			const reordered: Record<string, LTreeNode<T>> = {};
 			const putBlock = () => {
 				for (const b of nodes) reordered[segmentPrefix + b.pathSegment] = b;

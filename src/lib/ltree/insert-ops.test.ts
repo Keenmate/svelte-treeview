@@ -24,7 +24,7 @@ const names = (tree: any, parentPath = '') => {
 };
 
 describe('insertNode', () => {
-	it('without orderMember places the node directly before / after the target', () => {
+	it('auto-sort without orderMember: the node lands where it sorts (no field could hold the spot)', () => {
 		const tree = createTree();
 		tree.insertArray([
 			{ id: 1, path: '1', name: 'A' },
@@ -32,9 +32,19 @@ describe('insertNode', () => {
 			{ id: 3, path: '3', name: 'C' }
 		]);
 		expect(tree.insertNode('2', { id: 9, name: 'Z' }, 'before').success).toBe(true);
+		expect(names(tree)).toEqual(['A', 'B', 'C', 'Z']);
+	});
+
+	it('sorting disabled: the node is placed directly before / after the target', () => {
+		const tree = createTree();
+		tree.isSortingEnabled = false;
+		tree.insertArray([
+			{ id: 1, path: '1', name: 'A' },
+			{ id: 2, path: '2', name: 'B' },
+			{ id: 3, path: '3', name: 'C' }
+		]);
+		expect(tree.insertNode('2', { id: 9, name: 'Z' }, 'before').success).toBe(true);
 		expect(names(tree)).toEqual(['A', 'Z', 'B', 'C']);
-		// NOTE: a later add/move re-sorts siblings by display value (refreshSiblings) — without
-		// orderMember a direct placement only holds until the next re-sort (unless isSortingEnabled = false).
 	});
 
 	it('with orderMember computes an order value between the neighbours', () => {
@@ -59,8 +69,22 @@ describe('insertNode', () => {
 });
 
 describe('insertBranch (positioned)', () => {
-	it('places the block next to the target, keeping its internal order', () => {
+	it('auto-sort without orderMember: the block sorts in with its siblings', () => {
 		const tree = createTree();
+		tree.insertArray([
+			{ id: 1, path: '1', name: 'A' },
+			{ id: 2, path: '2', name: 'B' }
+		]);
+		tree.insertBranch('1', [
+			{ id: 7, path: '7', name: 'Q' },
+			{ id: 6, path: '6', name: 'P' }
+		], 'after');
+		expect(names(tree)).toEqual(['A', 'B', 'P', 'Q']);
+	});
+
+	it('sorting disabled: places the block next to the target, keeping its internal order', () => {
+		const tree = createTree();
+		tree.isSortingEnabled = false;
 		tree.insertArray([
 			{ id: 1, path: '1', name: 'A' },
 			{ id: 2, path: '2', name: 'B' }

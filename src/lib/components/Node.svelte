@@ -154,7 +154,7 @@
 	// ── Render context passed to the nodeTemplate / icon / tooltip snippets ──
 	// Device + container (shared reactive env from Tree) merged with this node's live
 	// state, so a snippet can adapt to device/space and selection without re-resolving.
-	const renderEnv = getContext<{ deviceClass: NodeRenderContext['deviceClass']; container: { width: number; height: number } } | undefined>('NodeRenderEnv')
+	const renderEnv = getContext<{ deviceClass: NodeRenderContext['deviceClass']; container: { width: number; height: number }; isReadonly: boolean; isDisabled: boolean } | undefined>('NodeRenderEnv')
 	const renderCtx = $derived<NodeRenderContext>({
 		deviceClass: renderEnv?.deviceClass ?? 'desktop',
 		container: renderEnv?.container ?? { width: 0, height: 0 },
@@ -163,7 +163,9 @@
 		isSelected: !!node.isSelected,
 		isFocused: !!node.isFocused,
 		level: node.level ?? 0,
-		hasChildren: !!node.hasChildren
+		hasChildren: !!node.hasChildren,
+		isReadonly: renderEnv?.isReadonly ?? false,
+		isDisabled: renderEnv?.isDisabled ?? false
 	})
 
 	let labelEl: HTMLElement | undefined = $state()
@@ -375,6 +377,7 @@
 						type="button"
 						class="stv__node-info"
 						aria-label={config.showFullLabel}
+						disabled={renderCtx.isDisabled}
 						bind:this={infoBtnEl}
 						onpointerdown={(e) => e.stopPropagation()}
 						onclick={toggleReveal}

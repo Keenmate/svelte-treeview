@@ -103,6 +103,10 @@ export interface NodeRenderContext {
 	isFocused: boolean;
 	level: number;
 	hasChildren: boolean;
+	/** The tree is read-only (`isReadonly`): the user can't change the data. */
+	isReadonly: boolean;
+	/** The tree is disabled (`isDisabled`). */
+	isDisabled: boolean;
 }
 export type ClickBehavior = 'select' | 'expand' | 'expand-and-focus';
 export type CheckboxMode = 'independent' | 'cascade';

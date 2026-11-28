@@ -201,9 +201,11 @@
 	// Reactive render environment shared with every Node — device class + the tree's
 	// container box. Mutated (not replaced) in an $effect below so the context reference
 	// stays stable; each Node merges it with the node's live state into a NodeRenderContext.
-	const nodeRenderEnv = $state<{ deviceClass: NodeRenderContext['deviceClass']; container: ElementSize }>({
+	const nodeRenderEnv = $state<{ deviceClass: NodeRenderContext['deviceClass']; container: ElementSize; isReadonly: boolean; isDisabled: boolean }>({
 		deviceClass: 'desktop',
-		container: { width: 0, height: 0 }
+		container: { width: 0, height: 0 },
+		isReadonly: false,
+		isDisabled: false
 	});
 
 	// ── Set contexts (must happen synchronously during component init) ──
@@ -333,6 +335,21 @@
 	$effect(() => {
 		nodeRenderEnv.deviceClass = _env.deviceClass;
 		nodeRenderEnv.container = { width: _box.width, height: _box.height };
+	});
+	$effect(() => {
+		nodeRenderEnv.isReadonly = engine.isReadonly;
+		nodeRenderEnv.isDisabled = engine.isDisabled;
+	});
+
+	// Disabled (native semantics): the container leaves the tab order (markup below); focus inside
+	// it moves out, an open context menu closes.
+	$effect(() => {
+		if (!engine.isDisabled) return;
+		untrack(() => {
+			if (engine.isContextMenuOpen) engine.closeContextMenu();
+			const active = document.activeElement as HTMLElement | null;
+			if (active && treeContainerRef?.contains(active)) active.blur();
+		});
 	});
 
 	// ── Context menu (core /menu `openMenu()` — the same menu as web-treeview) ─────
@@ -541,7 +558,7 @@
 	// keyboard focus so a Ctrl/Cmd+V (routed through beforeKeydownCallback) pastes into this
 	// tree without a node to click first. No-op unless the permanent placeholder is on.
 	function focusEmptyDropZone() {
-		if (isEmptyDropPlaceholderShown) treeContainerRef?.focus();
+		if (isEmptyDropPlaceholderShown && !engine.isDisabled) treeContainerRef?.focus();
 	}
 
 	// ── Export public methods (thin proxies) ────────────────────────────
@@ -974,7 +991,10 @@
 <div
 	class="stv__container"
 	class:stv__tree-drop-zone--active={engine.isTreeDropZoneEnabled && engine.isDropPlaceholderActive}
-	tabindex="0"
+	class:stv__container--disabled={engine.isDisabled}
+	class:stv__container--readonly={engine.isReadonly}
+	tabindex={engine.isDisabled ? undefined : 0}
+	aria-disabled={engine.isDisabled ? 'true' : undefined}
 	role="tree"
 	aria-label={engine.getLabel('ariaLabels.tree') || undefined}
 	aria-multiselectable={engine.selectionMode === 'multiple' ? 'true' : undefined}

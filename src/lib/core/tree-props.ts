@@ -98,6 +98,8 @@ export const TREE_OPTION_DEFAULTS: Record<TreeOptionKey, unknown> = {
 	shouldAutoHandleMove: true,
 	shouldAutoHandlePaste: true,
 	isKeyboardShortcutsEnabled: true,
+	isDisabled: false,
+	isReadonly: false,
 	shouldExpandAsAccordion: false,
 	onNodeClick: undefined,
 	onNodeDoubleClick: undefined,

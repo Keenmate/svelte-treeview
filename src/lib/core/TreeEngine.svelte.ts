@@ -830,6 +830,17 @@ export interface TreeEngineProps<T> {
 	 */
 	isKeyboardShortcutsEnabled?: boolean;
 
+	/** Disabled (default false): native form-control semantics — no user interaction at all (check,
+	 *  select, expand / collapse, drag, drop, clipboard, context menu, keyboard), out of the tab
+	 *  order, `aria-disabled="true"`, dimmed (`--stv-disabled-tree-opacity`); an open context menu
+	 *  closes. Calls from code still work. Same as web-treeview's `disabled`. */
+	isDisabled?: boolean;
+	/** Read-only (default false): the user can't change the data — no check, drag, drop, cut / paste /
+	 *  delete (shortcuts and built-in menu items), no sort from the menu — but the tree stays focusable
+	 *  and navigable: keyboard navigation, expand / collapse, selection and copy work. Not dimmed.
+	 *  Calls from code still work. Same as web-treeview's `readonly`. */
+	isReadonly?: boolean;
+
 	// INTERCEPTORS (before*Callback = can modify/block)
 	/** Runs before the built-in Delete removes anything. Return a narrowed path[] to
 	 *  restrict what's removed, or `false` to block entirely. `nodes` are the resolved
@@ -1008,19 +1019,22 @@ const BUILT_IN_ACTIONS: Record<
 		label: string;
 		isNodeFree?: boolean;
 		isDanger?: boolean;
+		/** Changes the data — disabled and inert while `isReadonly`. */
+		isDataChange?: boolean;
 		isDisabled?: (engine: TreeEngine<any>, branches: () => LTreeNode<any>[]) => boolean;
 		run: (engine: TreeEngine<any>, paths: string[] | null, node: LTreeNode<any> | null) => unknown;
 	}
 > = {
 	copy: { label: 'copy', run: (e, paths) => e.copyNodes(paths!) },
-	cut: { label: 'cut', run: (e, paths) => e.cutNodes(paths!) },
+	cut: { label: 'cut', isDataChange: true, run: (e, paths) => e.cutNodes(paths!) },
 	paste: {
 		label: 'paste',
 		isNodeFree: true,
+		isDataChange: true,
 		isDisabled: (e) => !e.hasClipboardContent(),
 		run: (e, _paths, node) => e.pasteNodes(node?.path ?? '')
 	},
-	delete: { label: 'delete', isDanger: true, run: (e, paths) => e.deleteNodes(paths!) },
+	delete: { label: 'delete', isDanger: true, isDataChange: true, run: (e, paths) => e.deleteNodes(paths!) },
 	expand: {
 		label: 'expand',
 		isDisabled: (_e, branches) => !branches().some((n) => !n.isExpanded),
@@ -1045,15 +1059,17 @@ const BUILT_IN_ACTIONS: Record<
 	'collapse-all': { label: 'collapseAll', isNodeFree: true, run: (e) => e.collapseAll(null) },
 	sort: {
 		label: 'sort',
+		isDataChange: true,
 		isDisabled: (_e, branches) => branches().length === 0,
 		run: (e, paths) => e.sortNodes(paths!)
 	},
 	'sort-subtree': {
 		label: 'sortSubtree',
+		isDataChange: true,
 		isDisabled: (_e, branches) => branches().length === 0,
 		run: (e, paths) => e.sortAll(paths!)
 	},
-	'sort-all': { label: 'sortAll', isNodeFree: true, run: (e) => e.sortAll(null) }
+	'sort-all': { label: 'sortAll', isNodeFree: true, isDataChange: true, run: (e) => e.sortAll(null) }
 };
 
 /** The built-in action behind a menu item's `action`, if it names one. */
@@ -1287,6 +1303,10 @@ export class TreeEngine<T> {
 	shouldAutoHandleMove = $state(true);
 	shouldAutoHandlePaste = $state(true);
 	isKeyboardShortcutsEnabled = $state(true);
+	/** No user interaction (see {@link TreeEngineProps.isDisabled}); code calls still work. */
+	isDisabled = $state(false);
+	/** The user can't change the data (see {@link TreeEngineProps.isReadonly}). */
+	isReadonly = $state(false);
 
 	// Event handlers (on* = fire-and-forget)
 	/** @internal */
@@ -1812,13 +1832,16 @@ export class TreeEngine<T> {
 		// ── Create stable nodeCallbacks ─────────────────────────────────
 		this.nodeCallbacks = {
 			handleNodeContentClick: (node: LTreeNode<T>, event?: MouseEvent) => this.handleNodeClick(node, event),
-			handleNodeSelectClick: (node: LTreeNode<T>, modifiers?: SelectionModifiers) =>
-				this._handleNodeSelectClick(node, modifiers, { uiClick: true }),
-			handleCheckboxToggle: (node: LTreeNode<T>, options?: { skipFocus?: boolean }) =>
-				this._handleCheckboxToggle(node, options),
+			handleNodeSelectClick: (node: LTreeNode<T>, modifiers?: SelectionModifiers) => {
+				if (!this.isDisabled) this._handleNodeSelectClick(node, modifiers, { uiClick: true });
+			},
+			// A user's check: never while disabled / read-only (the check state is data).
+			handleCheckboxToggle: (node: LTreeNode<T>, options?: { skipFocus?: boolean }) => {
+				if (!this.isDisabled && !this.isReadonly) this._handleCheckboxToggle(node, options);
+			},
 			handleNodeContextMenu: this._handleNodeContextMenu.bind(this),
 			handleToggleClick: (node: LTreeNode<T>) => {
-				void this.toggleNodeExpanded(node.path);
+				if (!this.isDisabled) void this.toggleNodeExpanded(node.path);
 			}
 		};
 
@@ -3788,6 +3811,8 @@ export class TreeEngine<T> {
 	): void {
 		// Ignore modifier-only key presses (Ctrl, Shift, Alt, Meta)
 		if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return;
+		// Disabled: no keyboard at all (the container also leaves the tab order).
+		if (this.isDisabled) return;
 
 		// Don't interfere with context menu keyboard handling
 		if (this.isContextMenuOpen) return;
@@ -3860,7 +3885,8 @@ export class TreeEngine<T> {
 				// checkbox; multiple mode: the focused node in the selection; single mode:
 				// selects the focused node (Enter expands / collapses).
 				if (this.isCheckboxesShown && this.focusedNode?.isSelectable) {
-					this.nodeCallbacks.handleCheckboxToggle(this.focusedNode);
+					// Read-only: the check state is data — Space changes nothing.
+					if (!this.isReadonly) this.nodeCallbacks.handleCheckboxToggle(this.focusedNode);
 				} else if (this.selectionMode === 'multiple') {
 					this.toggleFocusedSelect();
 				} else if (this.focusedNode?.isSelectable) {
@@ -3910,6 +3936,8 @@ export class TreeEngine<T> {
 			this.copyNodes(p);
 			return true;
 		}
+		// Read-only: copy above still works; cut / paste / delete change the data — off.
+		if (this.isReadonly) return false;
 		// Cut — Ctrl/Cmd+X or Shift+Delete. Checked before the plain-Delete branch below
 		// so Shift+Delete cuts rather than deletes.
 		if ((mod && key === 'x') || (event.shiftKey && event.key === 'Delete')) {
@@ -3993,7 +4021,8 @@ export class TreeEngine<T> {
 		// A menu over empty space: only the node-free built-ins are enabled.
 		if (!node && !builtIn.isNodeFree) return { text, isDisabled: true };
 		const defaults: Partial<ResolvedActionItem<TreeAction>> = { text };
-		if (builtIn.isDisabled) defaults.isDisabled = builtIn.isDisabled(this, branches);
+		if (builtIn.isDataChange && this.isReadonly) defaults.isDisabled = true;
+		else if (builtIn.isDisabled) defaults.isDisabled = builtIn.isDisabled(this, branches);
 		if (builtIn.isDanger && node) defaults.isDanger = true;
 		return defaults;
 	}
@@ -4061,6 +4090,11 @@ export class TreeEngine<T> {
 		if (!node && !builtIn.isNodeFree) {
 			// A menu over empty space: only the node-free built-ins apply.
 			uiLogger.debug(`[menu] built-in '${action}' needs a node — skipped (menu without a node)`);
+			return;
+		}
+		// Read-only: the menu greys these out; a custom menu activating one changes nothing either.
+		if (builtIn.isDataChange && this.isReadonly) {
+			uiLogger.debug(`[menu] built-in '${action}' changes the data — skipped (isReadonly)`);
 			return;
 		}
 		await builtIn.run(this, node ? this._actionTargets(node) : null, node);
@@ -4530,6 +4564,8 @@ export class TreeEngine<T> {
 	 */
 	handleNodeClick(node: LTreeNode<T>, event?: MouseEvent): void {
 		uiLogger.debug(`Node clicked: ${node.path}`, { id: node.id, hasChildren: node.hasChildren });
+		// Disabled: no interaction (the rows also take no pointer input — base.css).
+		if (this.isDisabled) return;
 		const modifiers = event ? { isCtrlPressed: event.ctrlKey || event.metaKey, isShiftPressed: event.shiftKey } : undefined;
 		const hasModifiers = !!(modifiers?.isCtrlPressed || modifiers?.isShiftPressed);
 		// A modifier click breaks a double-click in the making (= web-treeview).
@@ -4538,7 +4574,7 @@ export class TreeEngine<T> {
 			if (node.hasChildren && this.tree.getNodeIsCollapsible(node)) void this.toggleNodeExpanded(node.path);
 		};
 
-		if (this.shouldClickToggleCheckbox && this.isCheckboxesShown && node.isSelectable && !hasModifiers) {
+		if (this.shouldClickToggleCheckbox && !this.isReadonly && this.isCheckboxesShown && node.isSelectable && !hasModifiers) {
 			this._handleCheckboxToggle(node, { skipFocus: true });
 			if (this.clickBehavior !== 'select') toggleExpanded();
 			return;
@@ -5481,7 +5517,7 @@ export class TreeEngine<T> {
 	}
 
 	private _handleNodeContextMenu(node: LTreeNode<T>, event: MouseEvent) {
-		if (!this.hasContextMenuSnippet && !this.getContextMenuItemsHandler) {
+		if (this.isDisabled || (!this.hasContextMenuSnippet && !this.getContextMenuItemsHandler)) {
 			return;
 		}
 
@@ -5498,7 +5534,8 @@ export class TreeEngine<T> {
 
 	/** `dragDropMode` lets a node from tree `draggedNodeTreeId` drop here (asked of the TARGET tree). */
 	private isDropAllowedByMode(draggedNodeTreeId: string | undefined): boolean {
-		if (this.dragDropMode === 'none') return false;
+		// A disabled / read-only tree takes no drop (= web-treeview).
+		if (this.dragDropMode === 'none' || this.isDisabled || this.isReadonly) return false;
 		const isSameTree = draggedNodeTreeId === this.treeId;
 		if (this.dragDropMode === 'self' && !isSameTree) return false;
 		if (this.dragDropMode === 'cross' && isSameTree) return false;
@@ -5723,7 +5760,7 @@ export class TreeEngine<T> {
 			getSource: (target, event) => {
 				this._pressEvent = null;
 				this._pressNode = null;
-				if (this.dragDropMode === 'none' || this.touchDragState.node) return null;
+				if (this.dragDropMode === 'none' || this.isDisabled || this.isReadonly || this.touchDragState.node) return null;
 				// A drop pad / an editable control keeps its own press.
 				if (target.closest('[data-drop-position], input, textarea, select, [contenteditable="true"]')) return null;
 				const source = (

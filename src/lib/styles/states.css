@@ -126,3 +126,22 @@
 .stv__node-content--cut {
 	opacity: var(--stv-cut-opacity);
 }
+
+/* Disabled (isDisabled — native semantics): dimmed, rows take no pointer input (no hover, click,
+   drag; the tree still scrolls), not-allowed cursor. Keyboard / focus are off in the engine. */
+.stv__container--disabled {
+	opacity: var(--stv-disabled-tree-opacity);
+	cursor: not-allowed;
+}
+
+.stv__container--disabled .stv__node,
+.stv__container--disabled .stv__empty-state {
+	pointer-events: none;
+}
+
+/* Read-only (isReadonly): not dimmed, still navigable — only the controls that would change data
+   stop advertising it (no grab cursor; the checkbox reads as a plain indicator). */
+.stv__container--readonly .stv__node-content--draggable,
+.stv__container--readonly .stv__checkbox {
+	cursor: default;
+}

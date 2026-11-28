@@ -72,6 +72,8 @@ Without both requirements, no search indexing will occur.
 |------|------|---------|-------------|
 | `expandLevel` | `number \| null` | `0` | Automatically expand nodes up to this level (`0` = only the roots are visible, nothing expanded) |
 | `isKeyboardShortcutsEnabled` | `boolean` | `true` | Built-in clipboard / delete shortcuts (Ctrl/Cmd+C/X/V, Delete, Esc, Ctrl+Insert / Shift+Insert / Shift+Delete), focus-scoped to the tree. `false` = opt out |
+| `isDisabled` | `boolean` | `false` | No user interaction at all — no check, select, expand / collapse, drag, drop, clipboard, context menu or keyboard; out of the tab order, `aria-disabled="true"`, dimmed (`--stv-disabled-tree-opacity`); an open context menu closes. Calls from code still work. Same as web-treeview's `disabled` |
+| `isReadonly` | `boolean` | `false` | The user can't change the data — no check, drag, drop, cut / paste / delete (shortcuts and built-in menu items, which show disabled), no sort from the menu — but the tree stays focusable: keyboard navigation, expand / collapse, selection and copy work. Not dimmed. Calls from code still work. Same as web-treeview's `readonly` |
 | `shouldAlignNodeIcons` | `boolean` | `true` | Reserve the icon column so labels align on rows without an icon |
 | `navigationPreset` | `NavigationPreset` | `'classic'` | What the arrow keys do: `'classic'` (→ opens a node and enters it, ← goes to the parent) or `'wai-aria'` (→ opens, a second → enters; ← collapses, a second ← goes up; `*` expands the siblings). See [accessibility.md](./accessibility.md#arrow-key-presets-navigationpreset) |
 | `keyBindings` | `TreeKeyBindings` | `undefined` | Rebind keys over `navigationPreset`: key chord → a navigation action name from the closed set `NAVIGATION_ACTIONS`, or `null` (key ignored). Merged per chord; unknown names are warned + ignored. Spread `CLASSIC_KEY_BINDINGS` / `WAI_ARIA_KEY_BINDINGS` for your own preset. See [accessibility.md](./accessibility.md#custom-key-bindings-keybindings) |
@@ -321,7 +323,8 @@ An exact before / after position therefore needs **`orderMember`** (the moved / 
 order value between its neighbours, so the re-sort keeps it there) **or `isSortingEnabled={false}`**
 (no auto-sort at all: input order kept, `addNode` appends at the end, positioned operations place
 the node exactly — with `orderMember` the order values are still computed for persistence). Without
-either, a direct placement only lasts until the next re-sort of that parent.
+either, a before / after move, drop, paste or insert lands **where it sorts** (the default sort is on,
+and nothing in the data could hold the spot). Same rule in web-treeview.
 
 `sortNodes` / `sortAll` sort explicitly (also when auto-sorting is off). `SortOptions =
 { compareCallback?: ({ a, b }) => number; direction?: 'asc' | 'desc'; isSilent?: boolean }` —

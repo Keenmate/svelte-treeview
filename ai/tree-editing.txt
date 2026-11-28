@@ -262,8 +262,8 @@ INSERT NEXT TO A NODE
 ---------------------
 treeRef.insertNode(targetPath, data, position)   // 'before' | 'after' | 'child'
 // orderMember set: the new node gets an order value between its neighbours (like moveNode);
-// otherwise it is placed directly next to the target (until the next sibling re-sort —
-// unless isSortingEnabled={false}, see SORTING & POSITIONS).
+// isSortingEnabled={false}: placed directly next to the target; otherwise (auto-sort, no
+// orderMember) it lands where it sorts — see SORTING & POSITIONS.
 
 COPY NODE (low-level)
 ---------------------
@@ -486,6 +486,19 @@ isKeyboardShortcutsEnabled (default true; false = opt out) enables Ctrl/Cmd+C/X/
 Delete, Esc (cancel cut), plus classic aliases Ctrl+Insert / Shift+Insert /
 Shift+Delete. Shortcuts are FOCUS-SCOPED to the tree's .stv__container
 (tabindex=0): they only fire when focus is inside the tree.
+
+DISABLED / READ-ONLY (= web-treeview disabled / readonly)
+-----------------------------------------------------------
+isDisabled (default false): no user interaction at all (check, select, expand,
+drag, drop, clipboard, context menu, keyboard); the container leaves the tab
+order (aria-disabled="true", .stv__container--disabled, dimmed by
+--stv-disabled-tree-opacity); an open context menu closes.
+isReadonly (default false): the user can't change the data — no check, drag,
+drop, cut / paste / delete (keys + built-in menu items, shown disabled), no menu
+sort — but focus, keyboard navigation, expand / collapse, selection and Ctrl+C
+work (.stv__container--readonly, not dimmed).
+Calls from code (checkNode, removeNode, expandAll ...) work under both.
+Render snippets get ctx.isReadonly / ctx.isDisabled (NodeRenderContext).
 
 CLIPBOARD CALLBACKS (props on <Tree>)
 -------------------------------------

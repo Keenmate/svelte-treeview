@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Changed — a before / after placement without `orderMember` lands where it sorts (2026-11-28, both libraries)
+
+- In a tree that auto-sorts (the default) and has no `orderMember`, a before / after `insertNode` / `insertBranch` used to place the node exactly — until the next re-sort of that parent quietly undid it; moves and pastes already landed where they sort. All of them now follow one rule (= web-treeview, which changed the same way): a position is kept only with `orderMember` (the tree writes an order value between the neighbours, which you can save) or `isSortingEnabled={false}` (no auto-sort; with `orderMember` the values are still written). The default stays sorting on.
+
+### Added — `isDisabled` / `isReadonly` (2026-11-28, = web-treeview's `disabled` / `readonly`)
+
+- `isDisabled`: no user interaction at all — no check, select, expand / collapse, drag, drop, clipboard, context menu or keyboard. The tree leaves the tab order (`aria-disabled="true"`), focus inside it moves out, an open context menu closes, and it is dimmed through the new `--stv-disabled-tree-opacity` (→ `--stv-disabled-opacity` → `--base-disabled-opacity`). Class `.stv__container--disabled`.
+- `isReadonly`: the user can't change the data — no check (click, Space, row-click toggle), no drag out or drop in, no cut / paste / delete (shortcuts, and the built-in menu items show disabled), no sort from the menu. Focus, keyboard navigation, expand / collapse, selection and Ctrl+C keep working; not dimmed. Class `.stv__container--readonly`.
+- Calls from code work under both. The render snippets' ctx (`NodeRenderContext`) gains `isReadonly` / `isDisabled`. Guarded by e2e/disabled-readonly.spec.ts + /test/disabled-readonly (the same scenarios as web-treeview's).
+
 ### Fixed — a duplicate path keeps the first row (2026-11-28, = web-treeview)
 
 - Of two rows with the same path, `insertArray` (the `nodes` prop) and `addBranch` now keep the **first in input order** and report the later ones in `failed` (`Duplicate path: …`). Before, the rows were sorted first — siblings by label — so the survivor was whichever label sorted first, and `insertResult.failed` could name the row you expected to see. Unit test `insert-ops.test.ts`; `e2e/data.spec.ts` (its fixture now really sorts).
