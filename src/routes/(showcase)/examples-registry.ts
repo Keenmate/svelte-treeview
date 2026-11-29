@@ -26,9 +26,9 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 	},
 	{
 		href: '/examples/drag-drop',
-		icon: '🎯',
+		icon: '🔀',
 		title: 'Drag & Drop',
-		description: 'Desktop and mobile drag and drop with touch-friendly long-press activation.'
+		description: 'Reorder within a tree and transfer across trees — drop zones, multi-drag as a group, restricted positions, drop validation, manual order (no auto-sort fighting), drag-set guards, a sorting zone and touch drag.'
 	},
 	{
 		href: '/examples/context-menu',

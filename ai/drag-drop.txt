@@ -145,6 +145,19 @@ When dropping within the same tree, the move is auto-handled:
 />
 
 IMPORTANT: Set orderMember for proper sibling ordering
+WHERE A DROP LANDS (before / after):
+- orderMember set            → exact spot; the tree writes an order value between the neighbours (save it)
+- isSortingEnabled={false}   → exact spot, no auto-sort at all (with orderMember the values are still written)
+- auto-sort, no orderMember  → the siblings just re-sort (the default; a before/after drop "snaps back")
+MANUAL ORDER (the user arranges siblings by hand): isSortingEnabled={false} + orderMember="sortOrder".
+
+HIGHLIGHT ON PAGE DRAG
+----------------------
+<Tree nodes={[]} dragDropMode="both" shouldHighlightOnPageDrag />
+A node dragged anywhere on the page (any tree) ARMS this tree: .stv__container--armed + data-armed,
+controller.isArmed, and an empty tree shows its drop zone at once (--stv-drop-placeholder-bg-armed /
+-border-color-armed). Cleared when the drag ends. Never armed with dragDropMode="none", isDisabled or
+isReadonly. = web-treeview highlight-on-page-drag.
 
 CROSS-TREE DRAG
 ---------------

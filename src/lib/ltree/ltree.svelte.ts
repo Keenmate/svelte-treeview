@@ -1902,6 +1902,8 @@ export function createLTree<T>(
 			nodes.forEach((node, i) => {
 				const v = lo + ((hi - lo) * (i + 1)) / (n + 1);
 				(node.data as any)[om] = isWholeStep ? Math.floor(v) : v;
+				// The data changed — the row re-renders (a template may show the value).
+				bumpRev(node);
 			});
 		},
 

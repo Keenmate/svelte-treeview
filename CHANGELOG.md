@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Added — `shouldHighlightOnPageDrag` (2026-11-29, = web-treeview's `highlight-on-page-drag`)
+
+- A tree with `shouldHighlightOnPageDrag` arms while a node is dragged anywhere on the page, in any tree: the container gets `.stv__container--armed` + `data-armed`, `controller.isArmed` turns true, and an empty tree shows its drop zone at once, tinted with the new `--stv-drop-placeholder-bg-armed` / `--stv-drop-placeholder-border-color-armed` (the zone under the pointer keeps the engaged look). It clears when the drag ends (drop, Escape). Never armed with `dragDropMode="none"`, `isDisabled` or `isReadonly`. Guarded by e2e/highlight-on-page-drag.spec.ts + /test/highlight-on-page-drag.
+
+### Fixed — a moved row showed its old order value (2026-11-29, both libraries)
+
+- A before / after move or drop with `orderMember` writes a new order value into the node's data, but the row was not re-rendered, so a `nodeTemplate` that shows the value kept the old number. The node's `_rev` is now bumped with the write. Unit test `insert-ops.test.ts`.
+
+### Fixed — an empty drop zone in another tree stayed engaged
+
+- Dragging over another tree's empty drop zone and then away from it (or cancelling the drag there) left that zone in its engaged look. It now disengages like a hovered row.
+
 ### Changed — a before / after placement without `orderMember` lands where it sorts (2026-11-28, both libraries)
 
 - In a tree that auto-sorts (the default) and has no `orderMember`, a before / after `insertNode` / `insertBranch` used to place the node exactly — until the next re-sort of that parent quietly undid it; moves and pastes already landed where they sort. All of them now follow one rule (= web-treeview, which changed the same way): a position is kept only with `orderMember` (the tree writes an order value between the neighbours, which you can save) or `isSortingEnabled={false}` (no auto-sort; with `orderMember` the values are still written). The default stays sorting on.

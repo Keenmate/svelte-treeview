@@ -93,6 +93,13 @@
 	text-align: center;
 }
 
+/* Armed (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — the zone
+   tints; the one under the pointer keeps the engaged look (web-dropzone's armed card). */
+.stv__container--armed .stv__drop-placeholder:not(.stv__drop-placeholder--active) {
+	background-color: var(--stv-drop-placeholder-bg-armed) !important;
+	border-color: var(--stv-drop-placeholder-border-color-armed) !important;
+}
+
 /* Whole-tree drop zone (isTreeDropZoneEnabled): the whole .stv__container becomes one drop
    target — a drop anywhere lands with target=null and is routed by beforeDropCallback. While a
    drag hovers the tree the container shows an engaged outline so the "basket" reads as active. */

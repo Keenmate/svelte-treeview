@@ -94,6 +94,7 @@ export const TREE_OPTION_DEFAULTS: Record<TreeOptionKey, unknown> = {
 	dropZoneMaxWidth: 120,
 	isCopyAllowed: false,
 	isTreeDropZoneEnabled: false,
+	shouldHighlightOnPageDrag: false,
 	shouldAutoHandleCopy: true,
 	shouldAutoHandleMove: true,
 	shouldAutoHandlePaste: true,

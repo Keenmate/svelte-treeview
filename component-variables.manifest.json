@@ -253,6 +253,8 @@
     { "name": "stv-drop-placeholder-border-color-hover", "category": "empty", "usage": "Engaged placeholder border color; reads --base-drop-target-border-color" },
     { "name": "stv-drop-placeholder-box-shadow-hover", "category": "empty", "usage": "Engaged placeholder glow" },
     { "name": "stv-drop-placeholder-scale-hover", "category": "empty", "usage": "Engaged placeholder scale (default 1)" },
+    { "name": "stv-drop-placeholder-bg-armed", "category": "empty", "usage": "Empty drop zone background while armed (shouldHighlightOnPageDrag: a node is dragged on the page)" },
+    { "name": "stv-drop-placeholder-border-color-armed", "category": "empty", "usage": "Empty drop zone border color while armed" },
 
     { "name": "stv-tooltip-bg", "category": "tooltip", "usage": "Node tooltip background (→ --base-tooltip-bg)" },
     { "name": "stv-tooltip-text-color", "category": "tooltip", "usage": "Tooltip text color (reads --base-tooltip-text-color)" },

@@ -35,6 +35,7 @@
 	} from '../core/TreeEngine.svelte.js';
 	import { getPageLoaderCallback, pageLoader } from '../core/loader.js';
 	import { createTreeEngine } from '../core/createTreeEngine.js';
+	import { watchNodeDrag } from '../core/clipboard.js';
 	import type { TreeMenuContext, TreeAction } from '../core/menu.js';
 	import { containerSize as trackContainerSize, environmentState } from '../core/responsive.svelte.js';
 	import { classifyDevice, getEnvironment } from '../vendor/core/environment/environment.js';
@@ -352,6 +353,19 @@
 		});
 	});
 
+	// Highlight on page drag: while the prop is on, follow the page-wide node-drag signal (every
+	// tree's pointer drag publishes its drag set); engine.isArmed derives the armed state.
+	$effect(() => {
+		if (!engine.shouldHighlightOnPageDrag) return;
+		const unsubscribe = watchNodeDrag((isActive) => {
+			engine.isNodeDragOnPage = isActive;
+		});
+		return () => {
+			unsubscribe();
+			engine.isNodeDragOnPage = false;
+		};
+	});
+
 	// ── Context menu (core /menu `openMenu()` — the same menu as web-treeview) ─────
 	// Core renders it, positions it, dismisses it (outside press, scroll, blur, Escape, Tab, phone
 	// Back) and runs the WAI-ARIA menu keyboard; a phone gets the sheet / drawer (`menuPresentation`).
@@ -551,7 +565,7 @@
 	// Show the drop placeholder either mid-drag (isDropPlaceholderActive) or, when
 	// isEmptyDropPlaceholderShown is set, permanently while the tree is empty.
 	const showEmptyDropPlaceholder = $derived(
-		engine.isDropPlaceholderActive || isEmptyDropPlaceholderShown
+		engine.isDropPlaceholderActive || isEmptyDropPlaceholderShown || engine.isArmed
 	);
 
 	// Focus-on-hover for the permanent empty drop zone: gives the tabbable container
@@ -993,6 +1007,8 @@
 	class:stv__tree-drop-zone--active={engine.isTreeDropZoneEnabled && engine.isDropPlaceholderActive}
 	class:stv__container--disabled={engine.isDisabled}
 	class:stv__container--readonly={engine.isReadonly}
+	class:stv__container--armed={engine.isArmed}
+	data-armed={engine.isArmed ? '' : undefined}
 	tabindex={engine.isDisabled ? undefined : 0}
 	aria-disabled={engine.isDisabled ? 'true' : undefined}
 	role="tree"

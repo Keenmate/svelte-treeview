@@ -229,8 +229,11 @@ describe('moveNode order values (§3.7: the same rule as insertNode / _placeNext
 			{ id: 2, path: '2', name: 'B', order: 20 },
 			{ id: 3, path: '3', name: 'C', order: 30 }
 		]);
+		const revBefore = tree.getNodeByPath('3')!._rev;
 		tree.moveNode('3', '1', 'after');
 		expect(tree.getNodeByPath('3')!.data.order).toBe(15);
 		expect(names(tree)).toEqual(['A', 'C', 'B']);
+		// the data changed → the row re-renders (a template showing the value is not stale)
+		expect(tree.getNodeByPath('3')!._rev).toBeGreaterThan(revBefore);
 	});
 });

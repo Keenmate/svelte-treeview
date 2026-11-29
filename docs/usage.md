@@ -113,6 +113,7 @@ Without both requirements, no search indexing will occur.
 | `dropZoneStart` | `number \| string` | `33` | Where zones start horizontally (number=%, string=CSS value) |
 | `dropZoneMaxWidth` | `number` | `120` | Max width in pixels for wave layouts |
 | `isCopyAllowed` | `boolean` | `false` | Enable Ctrl+drag to copy instead of move |
+| `shouldHighlightOnPageDrag` | `boolean` | `false` | Arm the tree while a node is dragged anywhere on the page (any tree): `.stv__container--armed` + `data-armed`, `controller.isArmed`, and an empty tree shows its drop zone at once (`--stv-drop-placeholder-bg-armed` / `-border-color-armed`). Never armed with `dragDropMode="none"`, disabled or read-only. = web-treeview `highlight-on-page-drag` |
 | `shouldAutoHandleCopy` | `boolean` | `true` | Auto-handle same-tree copies (false for external DB/API) |
 | `allowedDropPositionsMember` | `string \| null` | `null` | Property name for allowed drop positions array |
 | `getAllowedDropPositionsCallback` | `({ node }) => DropPosition[] \| null` | `undefined` | Callback returning allowed drop positions per node |

@@ -65,9 +65,31 @@ export function getRegisteredTrees(): ClipboardSourceTree[] {
 //    COMPLETE set (every descendant) so whole subtrees copy. Cross-tree auto-copy reads this.
 // Same-tree drops don't need this — they compute the set from their own live selection.
 let _dragSet: { sourceTreeId: string; paths: string[]; manifest: string[] } | null = null;
+// Page-wide "a node drag is in progress" (shouldHighlightOnPageDrag): the pointer drag has no
+// HTML5 drag events to watch, so the drag set itself is the signal. = web-treeview watchNodeDrag.
+const _dragSetListeners = new Set<(isActive: boolean) => void>();
+
+function dispatchDragSet(isActive: boolean): void {
+	for (const listener of _dragSetListeners) {
+		try {
+			listener(isActive);
+		} catch {
+			// one listener's failure must not stop the others
+		}
+	}
+}
+
+/** Listen for node drags starting (`true`) / ending (`false`) anywhere on the page, in any tree.
+ *  Returns the unsubscribe. */
+export function watchNodeDrag(listener: (isActive: boolean) => void): () => void {
+	_dragSetListeners.add(listener);
+	return () => _dragSetListeners.delete(listener);
+}
 
 export function setDragSet(sourceTreeId: string, paths: string[], manifest: string[]): void {
+	const wasActive = _dragSet !== null;
 	_dragSet = { sourceTreeId, paths, manifest };
+	if (!wasActive) dispatchDragSet(true);
 }
 
 export function getDragSet(): { sourceTreeId: string; paths: string[]; manifest: string[] } | null {
@@ -75,7 +97,9 @@ export function getDragSet(): { sourceTreeId: string; paths: string[]; manifest:
 }
 
 export function clearDragSet(): void {
+	if (_dragSet === null) return;
 	_dragSet = null;
+	dispatchDragSet(false);
 }
 
 export function setClipboard<T>(clip: TreeClipboard<T>): void {

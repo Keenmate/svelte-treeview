@@ -765,6 +765,14 @@ export interface TreeEngineProps<T> {
 	 * for "drop a basket, auto-sort into category nodes" flows.
 	 */
 	isTreeDropZoneEnabled?: boolean;
+	/**
+	 * Arm the tree while a tree NODE is dragged anywhere on the page, in any tree (default false):
+	 * `.stv__container--armed` + `data-armed`, and an empty tree shows its drop zone at once, tinted
+	 * with `--stv-drop-placeholder-bg-armed` / `-border-color-armed` (the zone under the pointer keeps
+	 * the engaged look). Cleared when the drag ends. Never armed while `dragDropMode` is `'none'`,
+	 * disabled or read-only. Same as web-treeview's `highlight-on-page-drag`.
+	 */
+	shouldHighlightOnPageDrag?: boolean;
 
 	// EVENTS (on* = fire-and-forget notifications). Each carries a context object mirroring
 	// the clipboard callbacks: single-node events get a NodeRef (node + live parent/siblings);
@@ -1602,6 +1610,25 @@ export class TreeEngine<T> {
 	// REJECTS a drop must NOT tear down the drag — the same drop event bubbles up to the
 	// container's tree-zone handler, which needs `draggedNode` still live to route it.
 	isTreeDropZoneEnabled = $state(false);
+
+	// Highlight on page drag (prop `shouldHighlightOnPageDrag`). The renderer subscribes to the
+	// page-wide node-drag signal (clipboard.ts watchNodeDrag) while it's on and writes
+	// isNodeDragOnPage; isArmed derives the rest.
+	shouldHighlightOnPageDrag = $state(false);
+	/** @internal A tree node is being dragged somewhere on the page (any tree). */
+	isNodeDragOnPage = $state(false);
+
+	/** Armed: `shouldHighlightOnPageDrag` + a node drag on the page + this tree accepts drops
+	 *  (not `dragDropMode: 'none'`, not disabled / read-only). = web-treeview `isArmed`. */
+	get isArmed(): boolean {
+		return (
+			this.shouldHighlightOnPageDrag &&
+			this.isNodeDragOnPage &&
+			this.dragDropMode !== 'none' &&
+			!this.isDisabled &&
+			!this.isReadonly
+		);
+	}
 
 	// Clipboard — paths dimmed during cut operation
 	cutPaths = $state.raw<Set<string>>(new Set());
@@ -5934,7 +5961,12 @@ export class TreeEngine<T> {
 			}));
 		} else {
 			this._clearHover();
-			targetCtrl.isDropPlaceholderActive = !!el?.closest('.stv__empty-state');
+			// Over a tree's empty drop zone: engage it and remember the tree, so leaving the zone
+			// (or ending the drag) disengages it again — a cross-tree zone stayed engaged before.
+			if (el?.closest('.stv__empty-state')) {
+				targetCtrl.isDropPlaceholderActive = true;
+				this._hoverCtrl = targetCtrl;
+			}
 		}
 	}
 

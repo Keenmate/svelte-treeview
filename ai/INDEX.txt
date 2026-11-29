@@ -79,6 +79,7 @@ DropPosition → drag-drop.txt, typescript-types.txt
 dropZoneLayout → drag-drop.txt
 dropZoneMode → drag-drop.txt
 dropZoneStart → drag-drop.txt
+shouldHighlightOnPageDrag → drag-drop.txt
 duplicateNodes → tree-editing.txt
 
 E
