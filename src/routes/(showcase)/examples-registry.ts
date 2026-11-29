@@ -72,8 +72,8 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 	{
 		href: '/examples/responsive',
 		icon: '📐',
-		title: 'Responsive',
-		description: "React to the tree's own container box (and the device) via a bindable containerSize + onContainerResize callback — adapt settings to the available space."
+		title: 'Responsive & Device-Adaptive',
+		description: "Adapt to the tree's own container box and the device — containerSize, the resize callback, the render ctx (deviceClass, container) and label overflow, on the full ISCO-08 classification."
 	},
 	{
 		href: '/examples/data',

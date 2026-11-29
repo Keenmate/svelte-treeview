@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Fixed — the `nodeTitleOverflow: 'info'` button grew its row under a page-wide button style (2026-11-29)
+
+- The ⓘ is a light-DOM `<button>`, so a page or design-system rule like `button { min-height: … }` (the examples kit's control height) made it 36px tall and those rows taller than the rest. `.stv__node-info` now resets `min-width` / `min-height`. web-treeview's button lives in its shadow root and was never affected.
+
 ### Added — `shouldHighlightOnPageDrag` (2026-11-29, = web-treeview's `highlight-on-page-drag`)
 
 - A tree with `shouldHighlightOnPageDrag` arms while a node is dragged anywhere on the page, in any tree: the container gets `.stv__container--armed` + `data-armed`, `controller.isArmed` turns true, and an empty tree shows its drop zone at once, tinted with the new `--stv-drop-placeholder-bg-armed` / `--stv-drop-placeholder-border-color-armed` (the zone under the pointer keeps the engaged look). It clears when the drag ends (drop, Escape). Never armed with `dragDropMode="none"`, `isDisabled` or `isReadonly`. Guarded by e2e/highlight-on-page-drag.spec.ts + /test/highlight-on-page-drag.

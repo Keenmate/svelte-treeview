@@ -138,6 +138,10 @@
 	justify-content: center;
 	width: 1.05em;
 	height: 1.05em;
+	/* a page-wide button min-height / min-width (e.g. a design system's control height) must
+	   not grow the row — light DOM, unlike web-treeview's shadow root */
+	min-width: 0;
+	min-height: 0;
 	margin-inline-start: 0.35em;
 	padding: 0;
 	color: var(--stv-node-info-color);

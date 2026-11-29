@@ -63,6 +63,20 @@ test.describe('nodeTitleOverflow', () => {
 		await expect(reveal).toHaveCount(0);
 	});
 
+	test('info: a page-wide button min-height does not grow the row', async ({ page }) => {
+		// The button is light DOM — a design system's `button { min-height }` used to beat its 1.05em box.
+		// Layered below the library, like the showcase kit (an UNLAYERED page rule beats every layer).
+		await page.addStyleTag({ content: '@layer kmwc { button { min-height: 36px; min-width: 36px; } }' });
+		const rowHeight = () => node(page, '1.1').locator('.stv__node-content').first().evaluate((el) => el.getBoundingClientRect().height);
+		const before = await rowHeight();
+		await page.getByTestId('mode-info').click();
+		const info = node(page, '1.1').locator('.stv__node-info');
+		await expect(info).toBeVisible();
+		const box = await info.boundingBox();
+		expect(box!.height).toBeLessThan(24);
+		expect(await rowHeight()).toBe(before);
+	});
+
 	test('info: clicking the ⓘ does not select the node', async ({ page }) => {
 		await page.getByTestId('mode-info').click();
 		const info = node(page, '1.1').locator('.stv__node-info');
