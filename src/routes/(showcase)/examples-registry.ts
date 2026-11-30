@@ -60,7 +60,7 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 		href: '/examples/theming',
 		icon: '🎨',
 		title: 'Theming',
-		description: 'Customize appearance with CSS variables for selection, drag-over, and icons.'
+		description: 'Dark-mode signals, seven brand themes, a live variable editor, toggle glyphs, selection classes and the full CSS variable reference.'
 	},
 	{
 		href: '/examples/theme-comparison',

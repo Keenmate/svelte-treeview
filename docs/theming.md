@@ -247,4 +247,4 @@ keyboard — pair it with the default `'expand-and-focus'` (or `'expand'`). Same
 
 - [Live theming demo](https://svelte-treeview.keenmate.dev/examples/theming)
 - [`component-variables.manifest.json`](../component-variables.manifest.json) — the full --stv-* inventory machine-readable
-- [`/examples/theming`](../src/routes/examples/theming/) — wrapper `--base-*` themes, per-instance `theme` prop, `--stv-*` overrides
+- [`/examples/theming`](../src/routes/(showcase)/examples/theming/) — dark-mode signals, wrapper `--base-*` brand themes, a live `--stv-*` editor, toggle glyphs, selection classes, the variable reference
