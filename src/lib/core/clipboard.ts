@@ -33,6 +33,9 @@ export interface ClipboardSourceTree {
 	/** The source Ltree, passed to the dest's duplicateNodes() so the manifest paths resolve
 	 *  in the source tree's path space. Loosely typed to avoid a circular dep on TreeEngine. */
 	readonly tree: unknown;
+	/** The source tree's OUTPUT transform over a node leaving it — a cross-tree copy-drop runs
+	 *  it before the dest's input transform. Undefined when the source has none. */
+	readonly outgoingTransform?: ((ctx: never) => unknown) | null;
 }
 
 const _trees = new Map<string, ClipboardSourceTree>();

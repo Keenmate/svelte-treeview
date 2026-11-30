@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Fixed — a copy-drop skipped `nodeOutputTransformationCallback` (2026-11-30, = web-treeview)
+
+- A Ctrl+drag copy (same tree, or across trees with the library placing it) ran only the destination's `nodeInputTransformationCallback`, so data the output transform redacts on Ctrl+C travelled with a dragged copy. A copy-drop now runs the SOURCE tree's output transform first (on a detached snapshot, phase `'output'`), then the input transform — as documented, and as web-treeview does. Guarded by e2e/drag-drop.spec.ts "cross-tree AUTO-copy" (+ the source-transform toggle on /test/drag-drop section-xtree-copy).
+
 ### Removed — unused drag-over / drop-validity classes (2026-11-30, both libraries)
 
 - `.stv__node-content--drag-over`, `--drop-valid` and `--drop-invalid` were styled but never applied by the tree, so they did nothing. Removed with the variables only they read: `--stv-drag-over-border`, `--stv-drop-valid-border-color`, `--stv-drop-invalid-bg`, `--stv-drop-invalid-border-color`. The drop-target look is `dragOverNodeClass` (`--dragover-highlight` / `--dragover-glow`) and the glow / floating drop zones; `--stv-drop-valid-bg` stays (`--stv-drag-over-bg` falls back to it).

@@ -1003,4 +1003,35 @@ test.describe('cross-tree AUTO-copy (library places, no consumer loop)', () => {
 		// A copy re-homes nothing: the source subtree is intact, locked file included.
 		await expect(page.getByTestId('xc-src-children')).toHaveText('XC-A,XC-B,XC-Locked');
 	});
+
+	// A copy-drop runs the SOURCE tree's nodeOutputTransformationCallback (egress) before the
+	// input transform — like the clipboard. It used to run only the input one. (= web-treeview)
+	test("the source tree's nodeOutputTransformationCallback cleans the copied data", async ({ page }) => {
+		await gotoFixture(page);
+		const section = page.getByTestId('section-xtree-copy');
+		await section.scrollIntoViewIfNeeded();
+		await section.getByTestId('xc-redact').check();
+
+		await dragNodeTo(nodeRow(nodeByPath(page.getByTestId('xc-src-box'), '1')), nodeRow(nodeByPath(page.getByTestId('xc-dest-box'), '1')), 'child');
+
+		await expect(page.getByTestId('xc-dropped')).toHaveText('XC-Folder (out)');
+		await expect(page.getByTestId('xc-dest-children')).toHaveText('XC-A (out),XC-B (out)');
+		// The source keeps its data.
+		await expect(page.getByTestId('xc-src-children')).toHaveText('XC-A,XC-B,XC-Locked');
+	});
+
+	test('a same-tree Ctrl copy-drop runs the output transform too', async ({ page }) => {
+		await gotoFixture(page);
+		const section = page.getByTestId('section-xtree-copy');
+		await section.scrollIntoViewIfNeeded();
+		await section.getByTestId('xc-redact').check();
+		const srcBox = page.getByTestId('xc-src-box');
+
+		await page.keyboard.down('Control');
+		await dragNodeTo(nodeRow(nodeByPath(srcBox, '1.1')), nodeRow(nodeByPath(srcBox, '1.3')), 'after');
+		await page.keyboard.up('Control');
+
+		await expect(page.getByTestId('xc-src-dropped')).toHaveText('XC-A (out)');
+		await expect(srcBox.getByText('XC-A', { exact: true })).toBeVisible();
+	});
 });

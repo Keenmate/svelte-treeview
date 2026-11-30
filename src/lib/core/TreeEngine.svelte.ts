@@ -3098,14 +3098,16 @@ export class TreeEngine<T> {
 	 *
 	 * `sourceTree` defaults to this tree (same-tree copy); pass another tree's Ltree to copy its
 	 * live nodes into this one (cross-tree). Source refs are read live off `sourceTree`, so the
-	 * manifest paths are resolved in the source tree's path space.
+	 * manifest paths are resolved in the source tree's path space. `outgoing` (internal: the
+	 * copy-drop egress — the SOURCE tree's output transform) runs before `transform`.
 	 */
 	duplicateNodes(
 		paths: string[],
 		targetPath: string,
 		position: DropPosition,
 		transform?: NodeTransformCallback<T> | null,
-		sourceTree?: Ltree<T>
+		sourceTree?: Ltree<T>,
+		outgoing?: NodeTransformCallback<T> | null
 	): { success: boolean; copiedNodes: LTreeNode<T>[]; skipped: number; error?: string } {
 		const tree = this.tree;
 		if (!tree)
@@ -3130,7 +3132,8 @@ export class TreeEngine<T> {
 					// An absent descendant is a hole → NOT copied (node + subtree).
 					isIncluded: (n) => manifest.has(n.path),
 					sourceRef: (n) => this._nodeRefIn(src, n),
-					transform: transform ?? null
+					transform: transform ?? null,
+					outgoing: outgoing ?? null
 				}
 			)
 		);
@@ -3141,6 +3144,13 @@ export class TreeEngine<T> {
 			skipped: result.skipped,
 			error: copiedNodes.length === 0 ? (result.lastError ?? 'No nodes copied') : undefined
 		};
+	}
+
+	/** @internal This tree's `nodeOutputTransformationCallback` for a node leaving it by a
+	 *  copy-drop (null without one); a TARGET tree reads it through the clipboard registry for a
+	 *  cross-tree copy-drop. (= web-treeview transformOutgoing) */
+	get outgoingTransform(): NodeTransformCallback<T> | null {
+		return this.outputTransformHandler ?? null;
 	}
 
 	/** Default INPUT transform for a copy-drop when the consumer supplies no
@@ -3193,7 +3203,7 @@ export class TreeEngine<T> {
 	 * transform with a NodeTransformContext: a root sees the anchor + `position`, a descendant
 	 * its new parent + 'child' (so `target` is always where THIS node lands — batch-aware, it
 	 * includes nodes added earlier in the same call). `isIncluded` false or a transform
-	 * returning null skips that node and its subtree.
+	 * returning null skips that node and its subtree. `outgoing` (copy-drop egress) runs first.
 	 * `skipped` counts the nodes refused (transform null, add failed) — not the descendants
 	 * that go with them, nor a node `isIncluded` leaves out (a hole is not a failure).
 	 */
@@ -3206,6 +3216,7 @@ export class TreeEngine<T> {
 			isIncluded?: (node: LTreeNode<T>) => boolean;
 			sourceRef: (node: LTreeNode<T>) => NodeRef<T>;
 			transform: NodeTransformCallback<T> | null;
+			outgoing?: NodeTransformCallback<T> | null;
 		}
 	): { copied: (LTreeNode<T> | null)[]; count: number; skipped: number; lastError?: string } {
 		const tree = this.tree;
@@ -3233,20 +3244,24 @@ export class TreeEngine<T> {
 			}): T | null => {
 				const isRoot = node === root;
 				if (options.isIncluded && !options.isIncluded(node)) return null; // a hole: left out on purpose
-				const result = options.transform
-					? options.transform(
-							this._ctx({
-								data,
-								operation: options.operation,
-								phase: 'input',
-								isRoot,
-								rootIndex,
-								position: isRoot ? position : 'child',
-								source: options.sourceRef(node),
-								target: this._anchorRef(isRoot ? targetPath : targetParentPath)
-							})
-						)
-					: data;
+				const ctx = {
+					operation: options.operation,
+					phase: 'input' as const,
+					isRoot,
+					rootIndex,
+					position: isRoot ? position : ('child' as const),
+					source: options.sourceRef(node),
+					target: this._anchorRef(isRoot ? targetPath : targetParentPath)
+				};
+				let result: T | null | undefined = data;
+				// Egress first (the SOURCE tree's output transform, phase 'output', on a detached
+				// snapshot), then the input transform — like the clipboard path.
+				if (options.outgoing) {
+					result = options.outgoing(
+						this._ctx({ ...ctx, data: $state.snapshot(data) as T, phase: 'output' as const })
+					);
+				}
+				if (result != null && options.transform) result = options.transform(this._ctx({ ...ctx, data: result }));
 				if (result === null || result === undefined) skipped++;
 				else accepted++;
 				return result;
@@ -5699,7 +5714,7 @@ export class TreeEngine<T> {
 			// id-uniquifier. Omitted descendants of a curated manifest are simply not copied.
 			const transform = this.inputTransformHandler ?? this._defaultCopyTransform;
 			const { paths } = this._dropManifest(draggedNodeRef, dropNode.path);
-			const result = this.duplicateNodes(paths, dropNode.path, position, transform);
+			const result = this.duplicateNodes(paths, dropNode.path, position, transform, undefined, this.outgoingTransform);
 			dispatchDrop(result.copiedNodes);
 			return result.success;
 		}
@@ -5730,7 +5745,8 @@ export class TreeEngine<T> {
 					dropNode ? dropNode.path : '',
 					dropNode ? position : 'child',
 					transform,
-					sourceTree
+					sourceTree,
+					(sourceCtrl?.outgoingTransform as NodeTransformCallback<T> | null | undefined) ?? undefined
 				);
 				dispatchDrop(result.copiedNodes);
 				return result.success;

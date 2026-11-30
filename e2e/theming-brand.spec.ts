@@ -1,8 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
 
 /**
- * Regression coverage for the BRAND themes in the /examples/theming "Dark Mode
- * Playground". The sibling spec theming.spec.ts exercises the library's dark-mode
+ * Regression coverage for the BRAND themes in the /examples/theming TH01 "Dark Mode
+ * Playground" (controls = radio groups th01-instance / th01-brand; the surface is the
+ * first .theme-wrapper). The sibling spec theming.spec.ts exercises the library's dark-mode
  * SIGNAL precedence with a synthetic Debug theme; it never touches the real brand
  * themes (Material, Glass, Soft, Forest, Neon, Sharp), which are demo-page CSS.
  *
@@ -21,12 +22,12 @@ import { test, expect, Page } from '@playwright/test';
 // Brand themes whose wrapper surface is a gradient in every mode.
 const GRADIENT_BRANDS = ['material', 'neon', 'soft', 'glass', 'forest'] as const;
 
-// Brand radios live in the 4th fieldset of .playground-controls; their `value`
-// (default/material/glass/…) is unique within the control panel, so a value
-// selector is unambiguous (unlike accessible-name matching, which is brittle here).
+// TH01's surface: the first .theme-wrapper on the page (the TH02 gallery comes after it).
+const wrapperOf = (page: Page) => page.locator('.theme-wrapper').first();
+
 async function selectBrand(page: Page, brand: string) {
-	const radio = page.locator(`.playground-controls input[value="${brand}"]`);
-	const wrapper = page.locator('.playground-wrapper').first();
+	const radio = page.locator(`input[name="th01-brand"][value="${brand}"]`);
+	const wrapper = wrapperOf(page);
 	// Retry the click until the wrapper class updates: a click that lands before
 	// Svelte hydration attaches bind:group toggles the native radio without
 	// updating brandTheme. Use click() (not check(), which Playwright skips once
@@ -38,18 +39,14 @@ async function selectBrand(page: Page, brand: string) {
 	}).toPass({ timeout: 10000 });
 }
 
-// Per-instance theme radios are the 3rd fieldset (values none/dark/light). Scope
-// to that fieldset since "dark"/"light" also appear in the page-scheme fieldset.
+// Per-instance theme radios (values none/dark/light).
 async function selectInstanceMode(page: Page, mode: 'inherit' | 'dark' | 'light') {
 	const value = mode === 'inherit' ? 'none' : mode;
-	await page
-		.locator('.playground-controls fieldset', { hasText: 'Per-instance' })
-		.locator(`input[value="${value}"]`)
-		.check();
+	await page.locator(`input[name="th01-instance"][value="${value}"]`).check();
 }
 
 async function wrapperBackgroundImage(page: Page): Promise<string> {
-	return page.locator('.playground-wrapper').first().evaluate(
+	return wrapperOf(page).evaluate(
 		(el) => getComputedStyle(el).backgroundImage
 	);
 }

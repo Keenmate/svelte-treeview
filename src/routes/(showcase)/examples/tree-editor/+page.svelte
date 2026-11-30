@@ -1,33 +1,24 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import Tree from '$lib/components/Tree.svelte';
 	import type {
-		TreeController,
-		NodeTransformContext,
 		NodeTransformCallbackContext,
 		BeforePasteContext,
+		BeforeDeleteContext,
 		BeforeDropContext,
 		NodeDropContext
 	} from '$lib/core/TreeEngine.svelte.js';
-	import { uniqueName } from '$lib/core/clipboard.js';
+	import { uniqueName, createMenuDivider } from '$lib/index.js';
+	import type { TreeMenuContext, TreeMenuEntry } from '$lib/index.js';
 	import type { LTreeNode, DropPosition } from '$lib/ltree/types.js';
-	import type { NodeRef } from '$lib/index.js';
 	import RenderModeSwitch from '../RenderModeSwitch.svelte';
 	import LogPanel, { logLine, type LogEntry } from '../../LogPanel.svelte';
 	import { getTreeProps } from '../render-mode.svelte.js';
 
-	// One order-aware sort shared by every tree on this page (editor + scenarios).
-	function sortByOrder<T extends { sortOrder?: number }>({ nodes: items }: { nodes: LTreeNode<T>[] }): LTreeNode<T>[] {
-		return [...items].sort((a, b) => {
-			if (a.parentPath !== b.parentPath) {
-				return (a.parentPath || '').localeCompare(b.parentPath || '');
-			}
-			return (a.data?.sortOrder ?? 0) - (b.data?.sortOrder ?? 0);
-		});
-	}
+	type LogVariant = 'info' | 'success' | 'warning' | 'danger';
 
 	// ════════════════════════════════════════════════════════════════════
-	// INTERACTIVE TREE EDITOR
+	// TE01 · Interactive Tree Editor
 	// ════════════════════════════════════════════════════════════════════
 
 	interface EditorNode {
@@ -37,15 +28,12 @@
 		type: string;
 		icon: string;
 		sortOrder: number;
-		// An "internal" field that shouldn't travel on the clipboard — redacted by
-		// nodeOutputTransformationCallback so a pasted copy never carries it.
+		// An internal field that must not travel on the clipboard — redacted by
+		// nodeOutputTransformationCallback, so a pasted copy never carries it.
 		secret?: string;
 	}
 
-	// Sample editable tree data with sort order. A few files carry a `secret` to
-	// demonstrate copy-time cleaning. Defined as a function so the tree and the
-	// Reset button share one source.
-	function initialTreeData(): EditorNode[] {
+	function editorData(): EditorNode[] {
 		return [
 			{ id: 1, path: '1', name: 'Root Folder', type: 'folder', icon: '📁', sortOrder: 10 },
 			{ id: 2, path: '1.1', name: 'Documents', type: 'folder', icon: '📂', sortOrder: 10 },
@@ -70,463 +58,308 @@
 		];
 	}
 
-	let treeData = $state<EditorNode[]>(initialTreeData());
-
-	let treeRef: Tree<EditorNode>;
-	let selectedNode = $state<LTreeNode<EditorNode> | null>(null);
-	// Multi-select highlight set (Ctrl/Cmd+click, Shift+click, Shift+Arrow).
-	let selectedPaths = $state<Set<string>>(new Set());
-	// Paths currently dimmed because they were cut and await paste. The library
-	// tracks an equivalent set on the controller (controller.cutPaths) but doesn't
-	// render it, so we mirror it here and dim via the nodeTemplate.
-	let cutPaths = $state<Set<string>>(new Set());
-	// Paths captured at the last copy/cut. Used to detect a "duplicate in place"
-	// gesture (Ctrl+V onto one of the copied nodes) so each node can be duplicated
-	// in its OWN parent rather than all landing in the focused node's folder.
-	let copiedPaths: string[] = [];
-	// While fanning out an in-place duplicate we issue several copy/paste ops; mute
-	// their per-op logs so the activity log shows one summary line instead.
-	let suppressClipboardLog = false;
-	let activityLog = $state<LogEntry[]>([]);
-	let dropWarning = $state<string | null>(null);
-	let nextId = 200;
-
-	// ── Clipboard wiring (Ctrl/Cmd + C / X / V) ──────────────────────────────
-	// The controller implements the clipboard operations (copyNodes / cutNodes /
-	// pasteNodes / cancelCut) and a shared cross-tree clipboard; the key bindings
-	// are left to the consumer because paste needs an app-specific transform
-	// (fresh ids) and a target. We wire them through beforeKeydownCallback.
-
-	// Copy/cut operate on the highlight set when present, else the focused node.
-	function clipboardPaths(controller: TreeController<EditorNode>): string[] {
-		if (controller.selectedPaths.size > 0) return [...controller.selectedPaths];
-		return selectedNode ? [selectedNode.path] : [];
-	}
-
-	// nodeOutputTransformationCallback: per-node, at snapshot time (copy/cut). Clean data
-	// before it lands on the shared (cross-tree) clipboard — here we redact the internal
-	// `secret`. The original node keeps its secret; any pasted copy shows "🔒 redacted".
-	function cleanOnCopy({ data }: NodeTransformCallbackContext<EditorNode>): EditorNode {
-		return data.secret !== undefined ? { ...data, secret: '🔒 redacted' } : data;
-	}
-
-	// nodeInputTransformationCallback: the single per-node hook for all paste-time data
-	// derivation. The library calls it (pure) for every node about to be inserted, with
-	// the resolved destination + the names already taken there. We give each node a fresh
-	// id and, for a root, a collision-free "Copy N" name (uniqueName, library helper) only
-	// when the name already exists in the TARGET parent. Descendants keep their names.
-	function pasteTransform({ data, ...ctx }: NodeTransformCallbackContext<EditorNode>): EditorNode {
-		const landing =
-			ctx.position === 'child' && ctx.target?.node
-				? Object.values(ctx.target.node.children)
-				: ctx.target?.siblings ?? [];
-		const taken = landing.map((s) => s.data?.name ?? '');
-		return {
-			...data,
-			id: nextId++,
-			path: '', // assigned by addNode
-			name: ctx.isRoot ? uniqueName(data.name, taken) : data.name
-		};
-	}
-
-	// beforePasteCallback does policy only: when you paste onto the copied node itself
-	// (Ctrl+C then Ctrl+V, no move), redirect into its parent so the copy lands as a
-	// sibling — "duplicate in the same folder".
-	function beforePaste(ctx: BeforePasteContext<EditorNode>): { targetPath?: string } | void {
-		if (ctx.operation !== 'copy') return;
-		if (ctx.target.path && ctx.entries.some((e) => e.sourcePath === ctx.target.path)) {
-			return { targetPath: ctx.target.node?.parentPath ?? '' };
-		}
-	}
-
-	function handleTreeKeydown({
-		event,
-		controller
-	}: {
-		event: KeyboardEvent;
-		focusedNode: LTreeNode<EditorNode> | null;
-		selectedNodes: LTreeNode<EditorNode>[];
-		controller: TreeController<EditorNode>;
-	}): false | void {
-		// Ctrl on Windows/Linux, Cmd (metaKey) on macOS.
-		const mod = event.ctrlKey || event.metaKey;
-		const key = event.key.toLowerCase();
-
-		if (mod && key === 'c') {
-			const paths = clipboardPaths(controller);
-			if (!paths.length) { addLog('copy', 'Nothing selected to copy', 'warning'); return false; }
-			controller.copyNodes(paths);
-			copiedPaths = paths;
-			cutPaths = new Set(); // copying supersedes any pending cut
-			return false;
-		}
-
-		if (mod && key === 'x') {
-			const paths = clipboardPaths(controller);
-			if (!paths.length) { addLog('cut', 'Nothing selected to cut', 'warning'); return false; }
-			controller.cutNodes(paths);
-			copiedPaths = paths;
-			cutPaths = new Set(controller.cutPaths); // mirror dim set for the template
-			return false;
-		}
-
-		if (mod && key === 'v') {
-			if (!controller.hasClipboardContent()) { addLog('paste', 'Clipboard is empty', 'warning'); return false; }
-			const target = selectedNode?.path ?? '';
-
-			// Duplicate-in-place: Ctrl+V onto one of the copied nodes when several were
-			// copied — paste each node next to its own original (into its own parent).
-			if (
-				controller.getClipboardOperation() === 'copy' &&
-				copiedPaths.length > 1 &&
-				copiedPaths.includes(target)
-			) {
-				suppressClipboardLog = true;
-				let pasted = 0;
-				for (const src of copiedPaths) {
-					const parent = treeRef.getNodeByPath(src)?.parentPath ?? '';
-					controller.copyNodes([src]);
-					const result = controller.pasteNodes(parent, undefined, 'child');
-					if (result.success) pasted += result.count;
-				}
-				controller.copyNodes(copiedPaths); // restore the full clipboard for repeats
-				suppressClipboardLog = false;
-				addLog('paste', `Duplicated ${pasted} node(s) in place`);
-				cutPaths = new Set();
-				return false;
-			}
-
-			// Pasting onto a file (a node that can't hold children) lands the copies
-			// beside it — handled by the library, driven by getAllowedDropPositionsCallback.
-			controller.pasteNodes(target, undefined, 'child');
-			cutPaths = new Set();
-			return false;
-		}
-
-		// Delete / Backspace remove the selection. Deletion is a data mutation the
-		// library leaves to the consumer, so we wire it here just like copy/cut/paste.
-		if (event.key === 'Delete') {
-			const paths = clipboardPaths(controller);
-			if (!paths.length) { addLog('delete', 'Nothing selected to delete', 'warning'); return false; }
-			// Remove only top-level paths: removing a parent takes its descendants with it.
-			const sep = '.';
-			const topLevel = paths.filter((p) => !paths.some((o) => o !== p && p.startsWith(o + sep)));
-			let removed = 0;
-			let blocked = 0;
-			for (const p of topLevel) {
-				const node = treeRef.getNodeByPath(p);
-				// Test guard: refuse to delete a node that still has subnodes.
-				if (node && Object.keys(node.children).length > 0) {
-					blocked++;
-					continue;
-				}
-				if (treeRef.removeNode(p).success) removed++;
-			}
-			controller.clearSelection();
-			selectedNode = null;
-			cutPaths = new Set();
-			if (blocked > 0) {
-				const msg = `Cannot delete ${blocked} node(s) with subnodes — remove their contents first`;
-				addLog('delete', `Deleted ${removed} node(s); skipped ${blocked} with subnodes`, 'warning');
-				showWarning(msg);
-			} else {
-				addLog('delete', `Deleted ${removed} node(s)`);
-			}
-			return false;
-		}
-
-		// Clear our cut-dimming alongside the library's Escape→cancel-cut.
-		if (event.key === 'Escape' && cutPaths.size > 0) {
-			controller.cancelCut();
-			cutPaths = new Set();
-			addLog('cut', 'Cut cancelled');
-			return false;
-		}
-
-		return; // let the tree handle everything else
-	}
-
-	// Form state for adding nodes
-	let newNodeName = $state('');
-	let newNodeIcon = $state('📄');
-
-	const iconToType: Record<string, string> = {
-		'📄': 'file', '📁': 'folder', '📂': 'folder', '🖼️': 'image',
-		'🎵': 'audio', '📝': 'note', '🚀': 'project'
+	const ICON_TYPES: Record<string, string> = {
+		'📄': 'file', '📁': 'folder', '📂': 'folder', '🖼️': 'image', '🎵': 'audio', '📝': 'note'
 	};
 
-	// Drop zone configuration (with localStorage persistence)
-	let dropZoneMode = $state<'floating' | 'glow'>('floating');
-	let dropZoneLayout = $state<'around' | 'before' | 'after' | 'wave' | 'wave2'>('wave');
-	let dropZoneStart = $state<number | string>('50%');
-	let dropZoneMaxWidth = $state(120);
+	const isFolder = (node: LTreeNode<EditorNode> | null | undefined) => node?.data?.type === 'folder';
 
-	// Load settings from localStorage on mount
-	onMount(() => {
-		const saved = localStorage.getItem('dropZoneConfig');
-		if (saved) {
-			try {
-				const config = JSON.parse(saved);
-				if (config.mode) dropZoneMode = config.mode;
-				if (config.layout) dropZoneLayout = config.layout === 'above' ? 'before' : config.layout === 'below' ? 'after' : config.layout; // map pre-5.0 saved values
-				if (config.start !== undefined) dropZoneStart = config.start;
-				if (config.maxWidth !== undefined) dropZoneMaxWidth = config.maxWidth;
-			} catch (e) {
-				// Ignore invalid JSON
-			}
-		}
-	});
+	let editorTree: Tree<EditorNode>;
+	let editorNodes = $state.raw<EditorNode[]>(editorData());
+	let focused = $state<LTreeNode<EditorNode> | null>(null);
+	let editorLog = $state<LogEntry[]>([]);
+	let warning = $state<string | null>(null);
+	let newName = $state('');
+	let newIcon = $state('📄');
+	let nextId = 500;
 
-	// Save settings to localStorage when they change
-	$effect(() => {
-		const config = { mode: dropZoneMode, layout: dropZoneLayout, start: dropZoneStart, maxWidth: dropZoneMaxWidth };
-		localStorage.setItem('dropZoneConfig', JSON.stringify(config));
-	});
+	// Live tree data — bind:nodes holds the tree's current rows after every mutation.
+	const editorJson = $derived(
+		JSON.stringify(
+			editorNodes.map(({ path, name, sortOrder, secret }) => ({ path, name, sortOrder, ...(secret ? { secret } : {}) })),
+			null,
+			2
+		)
+	);
 
-	type LogVariant = 'info' | 'success' | 'warning' | 'danger';
-
-	// Timeline lines (time · operation · detail) for the kit's log panel; newest at the bottom.
-	function addLog(name: string, detail: string, variant?: LogVariant) {
-		activityLog = [...activityLog.slice(-49), logLine(name, detail, variant)];
+	function log(name: string, detail: string, variant?: LogVariant) {
+		editorLog = [...editorLog.slice(-49), logLine(name, detail, variant)];
 	}
 
-	// Show a transient warning in the same banner used for drop rejections.
 	let warningTimer: ReturnType<typeof setTimeout> | undefined;
 	function showWarning(message: string) {
-		dropWarning = message;
+		warning = message;
 		clearTimeout(warningTimer);
-		warningTimer = setTimeout(() => (dropWarning = null), 4000);
+		warningTimer = setTimeout(() => (warning = null), 4000);
 	}
 
-	function handleAddNode() {
-		if (!newNodeName.trim()) {
-			addLog('error', 'Node name is required', 'danger');
-			return;
-		}
-
-		const parentPath = selectedNode?.path || '';
-		const result = treeRef.addNode(parentPath, {
-			id: nextId++,
-			path: '', // Will be set by addNode
-			name: newNodeName.trim(),
-			type: iconToType[newNodeIcon] || 'file',
-			icon: newNodeIcon,
-			sortOrder: 100 // Will be placed at end
-		});
-
-		if (result.success) {
-			addLog('add', `Added "${newNodeName}" ${parentPath ? `under "${selectedNode?.data?.name}"` : 'at root'}`);
-			newNodeName = '';
-		} else {
-			addLog('error', String(result.error), 'danger');
-		}
+	function newNode(name: string, icon: string): EditorNode {
+		return { id: nextId++, path: '', name, type: ICON_TYPES[icon] ?? 'file', icon, sortOrder: 100 };
 	}
 
-	function handleRemoveNode() {
-		if (!selectedNode) {
-			addLog('error', 'Select a node to remove', 'danger');
-			return;
-		}
-
-		const nodeName = selectedNode.data?.name;
-		const result = treeRef.removeNode(selectedNode.path);
-
-		if (result.success) {
-			addLog('remove', `Removed "${nodeName}"`);
-			selectedNode = null;
-		} else {
-			addLog('error', String(result.error), 'danger');
-		}
+	function add(parentPath: string, name: string, icon: string, where: string) {
+		const result = editorTree.addNode(parentPath, newNode(name, icon));
+		if (result.success) log('add', `Added "${name}" ${where}`);
+		else showWarning(String(result.error ?? 'Add failed'));
+		return result.success;
 	}
 
-	function handleMoveUp() {
-		if (!selectedNode) {
-			addLog('error', 'Select a node to move', 'danger');
-			return;
-		}
-
-		const siblings = treeRef.getSiblings(selectedNode.path);
-		const currentIndex = siblings.findIndex((s) => s.path === selectedNode!.path);
-
-		if (currentIndex <= 0) {
-			addLog('move', 'Already at top', 'warning');
-			return;
-		}
-
-		const targetNode = siblings[currentIndex - 1];
-		const result = treeRef.moveNode(selectedNode.path, targetNode.path, 'before');
-
-		if (result.success) {
-			addLog('move', `Moved "${selectedNode.data?.name}" before "${targetNode.data?.name}"`);
-		} else {
-			addLog('error', String(result.error), 'danger');
-		}
+	// A file can't hold children — a new child of a file lands beside it.
+	function addChild() {
+		const name = newName.trim();
+		if (!name) return showWarning('Enter a node name first');
+		const parent = focused && !isFolder(focused) ? editorTree.getNodeByPath(focused.parentPath ?? '') : focused;
+		if (add(parent?.path ?? '', name, newIcon, parent ? `under "${parent.data?.name}"` : 'at root')) newName = '';
 	}
 
-	function handleMoveDown() {
-		if (!selectedNode) {
-			addLog('error', 'Select a node to move', 'danger');
-			return;
-		}
-
-		const siblings = treeRef.getSiblings(selectedNode.path);
-		const currentIndex = siblings.findIndex((s) => s.path === selectedNode!.path);
-
-		if (currentIndex >= siblings.length - 1) {
-			addLog('move', 'Already at bottom', 'warning');
-			return;
-		}
-
-		const targetNode = siblings[currentIndex + 1];
-		const result = treeRef.moveNode(selectedNode.path, targetNode.path, 'after');
-
-		if (result.success) {
-			addLog('move', `Moved "${selectedNode.data?.name}" after "${targetNode.data?.name}"`);
-		} else {
-			addLog('error', String(result.error), 'danger');
-		}
+	function addSibling() {
+		const name = newName.trim();
+		if (!name) return showWarning('Enter a node name first');
+		if (add(focused?.parentPath ?? '', name, newIcon, focused ? `beside "${focused.data?.name}"` : 'at root')) newName = '';
 	}
 
-	// A node can hold children only if it's a folder. Shared by drag-drop and paste
-	// so both honour the same "files can't contain children" rule.
-	const canHaveChildren = (node: LTreeNode<EditorNode> | null) =>
-		node?.data?.icon?.includes('📁') || node?.data?.icon?.includes('📂');
-
-	async function beforeDrop(ctx: BeforeDropContext<EditorNode>): Promise<boolean | { position: DropPosition } | void> {
-		const { target, position } = ctx;
-		const dropNode = target?.node ?? null;
-		const draggedNode = ctx.dragged[0]?.node ?? null;
-		const isFolder = canHaveChildren;
-		const isImage = (node: LTreeNode<EditorNode> | null) => node?.data?.icon?.includes('🖼️');
-		const isDocumentsFolder = (node: LTreeNode<EditorNode> | null) => node?.data?.name === 'Documents';
-
-		// Rule 1: Images cannot be dropped under Documents folder
-		if (isImage(draggedNode) && position === 'child' && isDocumentsFolder(dropNode)) {
-			addLog('drop', `Cannot drop images under Documents folder - cancelled`, 'warning');
-			dropWarning = `Cannot drop images under Documents folder`;
-			return false; // Cancel the drop
-		}
-
-		// Rule 2: Ask user when dropping as child of non-folder items
-		if (position === 'child' && dropNode && !isFolder(dropNode)) {
-			const choice = await showDropDialog(dropNode.data?.name || 'item');
-			if (choice === 'cancel') {
-				addLog('drop', `Drop cancelled by user`, 'warning');
-				return false;
-			}
-			if (choice === 'sibling') {
-				addLog('drop', `User chose to drop as sibling of "${dropNode.data?.name}"`);
-				return { position: 'after' as DropPosition };
-			}
-		}
-
-		// Return undefined to proceed normally
+	function rename(path = focused?.path) {
+		const node = path ? editorTree.getNodeByPath(path) : null;
+		if (!node) return showWarning('Select a node to rename');
+		const name = prompt('Rename node:', node.data?.name ?? '')?.trim();
+		if (!name) return;
+		if (editorTree.updateNode(node.path, { name }).success) log('rename', `Renamed to "${name}"`);
 	}
 
-	// Simple dialog using native confirm - replace with your own modal
-	function showDropDialog(targetName: string): Promise<'cancel' | 'sibling'> {
-		return new Promise((resolve) => {
-			const result = confirm(
-				`"${targetName}" is not a folder.\n\nClick OK to drop as sibling, or Cancel to abort.`
-			);
-			resolve(result ? 'sibling' : 'cancel');
-		});
+	// The same Delete command as the Delete key and the menu: the selection, else the focused
+	// node — so beforeDeleteCallback guards it too.
+	function deleteSelected() {
+		if (!focused && editorTree.getSelectedNodes().length === 0) return showWarning('Select a node to delete');
+		editorTree.deleteNodes();
 	}
 
-	function handleDragStart() {
-		dropWarning = null;
+	function move(dir: -1 | 1, path = focused?.path) {
+		const node = path ? editorTree.getNodeByPath(path) : null;
+		if (!node) return showWarning('Select a node to move');
+		const siblings = editorTree.getSiblings(node.path);
+		const i = siblings.findIndex((s) => s.path === node.path);
+		const target = siblings[i + dir];
+		if (!target) return log('move', dir < 0 ? 'Already at top' : 'Already at bottom', 'warning');
+		const position = dir < 0 ? 'before' : 'after';
+		const name = node.data?.name;
+		const result = editorTree.moveNode(node.path, target.path, position);
+		if (result.success) log('move', `Moved "${name}" ${position} "${target.data?.name}"`);
+		else showWarning(String(result.error ?? 'Move failed'));
 	}
 
-	function handleDrop({ source, target, position }: NodeDropContext<EditorNode>) {
-		const dropNode = target?.node ?? null;
-		const draggedNode = source.node;
-		if (!dropNode || !draggedNode) {
-			addLog('drop', `Dropped "${draggedNode?.data?.name}" at root`);
-			return;
-		}
+	function exportToConsole() {
+		console.log('Exported tree data:', $state.snapshot(editorNodes));
+		log('export', `Exported ${editorNodes.length} nodes to console`);
+	}
 
-		const result = treeRef.moveNode(draggedNode.path, dropNode.path, position as 'before' | 'after' | 'child');
+	function resetEditor() {
+		editorNodes = editorData();
+		nextId = 500;
+		editorLog = [];
+		log('reset', 'Tree reset to initial state');
+	}
 
-		if (result.success) {
-			addLog('drop', `Dropped "${draggedNode.data?.name}" ${position} "${dropNode.data?.name}"`);
-		} else {
-			addLog('error', String(result.error), 'danger');
+	// nodeOutputTransformationCallback — a node LEAVING the tree (copy / cut / copy-drag):
+	// redact the secret before it lands on the shared clipboard. The original keeps it.
+	function redactSecret({ data }: NodeTransformCallbackContext<EditorNode>): EditorNode {
+		return data.secret ? { ...data, secret: '🔒 redacted' } : data;
+	}
+
+	// nodeInputTransformationCallback — a copy LANDING (paste / copy-drag): a fresh id, and
+	// "Name Copy N" for a root whose name is taken where it lands.
+	function freshCopy({ data, ...ctx }: NodeTransformCallbackContext<EditorNode>): EditorNode {
+		const landing =
+			ctx.position === 'child' && ctx.target?.node ? Object.values(ctx.target.node.children) : (ctx.target?.siblings ?? []);
+		const taken = landing.map((s) => s.data?.name ?? '');
+		return { ...data, id: nextId++, name: ctx.isRoot ? uniqueName(data.name, taken) : data.name };
+	}
+
+	// Ctrl+C then Ctrl+V on the copied node itself = duplicate in place: paste into its parent.
+	function duplicateInPlace(ctx: BeforePasteContext<EditorNode>) {
+		if (ctx.operation !== 'copy' || !ctx.target.path) return;
+		if (ctx.entries.some((e) => e.sourcePath === ctx.target.path)) {
+			return { targetPath: ctx.target.node?.parentPath ?? '', position: 'child' as const };
 		}
 	}
 
-	function handleExport() {
-		const children = treeRef.getChildren('');
-		const exportData = collectNodes(children);
-		console.log('Exported tree data:', exportData);
-		addLog('export', `Exported ${exportData.length} nodes to console`);
+	// A folder with contents can't be deleted — empty it first.
+	function guardDelete({ nodes }: BeforeDeleteContext<EditorNode>): string[] | false {
+		const kept = nodes.filter((n) => Object.keys(n.children ?? {}).length === 0);
+		const blocked = nodes.length - kept.length;
+		if (blocked > 0) showWarning(`Skipped ${blocked} node(s) with subnodes — remove their contents first`);
+		return kept.length ? kept.map((n) => n.path) : false;
 	}
 
-	function collectNodes(nodes: LTreeNode<EditorNode>[]): EditorNode[] {
-		const result: EditorNode[] = [];
-		for (const node of nodes) {
-			if (node.data) {
-				result.push({ ...node.data, path: node.path });
-			}
-			result.push(...collectNodes(Object.values(node.children)));
+	// Images don't belong in Documents.
+	function guardDrop({ target, dragged, position }: BeforeDropContext<EditorNode>): false | void {
+		if (position === 'child' && target?.node?.data?.name === 'Documents' && dragged.some((d) => d.node?.data?.type === 'image')) {
+			showWarning('Images cannot be dropped into Documents');
+			log('drop', 'Image into Documents — rejected', 'warning');
+			return false;
 		}
-		return result;
 	}
 
-	function resetTree() {
-		treeData = initialTreeData();
-		selectedNode = null;
-		activityLog = [];
-		addLog('reset', 'Tree reset to initial state');
+	function onEditorDrop({ dragged, dropped, target, position, operation }: NodeDropContext<EditorNode>) {
+		const names = dragged.map((d) => `"${d.node?.data?.name ?? d.path}"`).join(', ');
+		const verb = operation === 'copy' ? 'Copied' : 'Moved';
+		log('drop', `${verb} ${names} ${position} "${target?.node?.data?.name ?? 'root'}" (${dropped?.length ?? 0} placed)`);
+	}
+
+	// F2 renames the focused node (beforeKeydownCallback runs before the built-in keys).
+	function onEditorKeydown({ event }: { event: KeyboardEvent }): false | void {
+		if (event.key === 'F2' && focused) {
+			rename(focused.path);
+			return false;
+		}
+	}
+
+	function editorMenu({ node }: TreeMenuContext<EditorNode>): TreeMenuEntry<EditorNode>[] {
+		return [
+			{
+				id: 'add',
+				icon: '➕',
+				text: 'Add child…',
+				isDisabled: !isFolder(node),
+				onClick: () => {
+					const name = prompt('Child name:', 'New Node')?.trim();
+					if (name) add(node.path, name, '📄', `under "${node.data?.name}"`);
+				}
+			},
+			{ id: 'rename', icon: '✏️', text: 'Rename…', shortcut: 'F2', onClick: () => rename(node.path) },
+			createMenuDivider(),
+			'copy',
+			'cut',
+			'paste',
+			createMenuDivider(),
+			{ id: 'up', icon: '⬆️', text: 'Move up', onClick: () => move(-1, node.path) },
+			{ id: 'down', icon: '⬇️', text: 'Move down', onClick: () => move(1, node.path) },
+			createMenuDivider(),
+			'delete'
+		];
 	}
 
 	// ════════════════════════════════════════════════════════════════════
-	// BUSINESS SCENARIOS (DB-integration workflows)
+	// TE02 · Clipboard Between Trees
 	// ════════════════════════════════════════════════════════════════════
 
-	type ScenarioNode = {
+	interface FileNode {
 		id: number;
 		path: string;
 		name: string;
 		icon: string;
 		sortOrder: number;
-	};
+	}
+
+	const clipSourceData: FileNode[] = [
+		{ id: 101, path: '1', name: 'Documents', icon: '📁', sortOrder: 10 },
+		{ id: 102, path: '1.1', name: 'Q1 Report.pdf', icon: '📄', sortOrder: 10 },
+		{ id: 103, path: '1.2', name: 'Q2 Report.pdf', icon: '📄', sortOrder: 20 },
+		{ id: 104, path: '2', name: 'Images', icon: '📁', sortOrder: 20 },
+		{ id: 105, path: '2.1', name: 'logo.png', icon: '🖼️', sortOrder: 10 },
+		{ id: 106, path: '2.2', name: 'banner.jpg', icon: '🖼️', sortOrder: 20 }
+	];
+
+	const clipTargetData: FileNode[] = [
+		{ id: 201, path: '1', name: 'Inbox', icon: '📁', sortOrder: 10 },
+		{ id: 202, path: '1.1', name: 'Unread', icon: '📁', sortOrder: 10 },
+		{ id: 203, path: '2', name: 'Archive', icon: '📁', sortOrder: 20 }
+	];
+
+	const isFileFolder = (node: LTreeNode<{ icon: string }> | null | undefined) => node?.data?.icon === '📁';
+	const folderPositions = ({ node }: { node: LTreeNode<{ icon: string }> }): DropPosition[] | undefined =>
+		isFileFolder(node) ? undefined : ['before', 'after'];
+
+	let clipSource: Tree<FileNode>;
+	let clipTarget: Tree<FileNode>;
+	let clipTargetFocused = $state<LTreeNode<FileNode> | null>(null);
+	let clipLog = $state<LogEntry[]>([]);
+	let clipOperation = $state<'copy' | 'cut' | null>(null);
+	let clipCount = $state(0);
+	let clipNextId = 9000;
+
+	function clipLine(name: string, detail: string, variant?: LogVariant) {
+		clipLog = [...clipLog.slice(-49), logLine(name, detail, variant)];
+	}
+
+	// The clipboard is shared by every tree on the page; read its state after each action.
+	function refreshClipboard() {
+		clipOperation = clipSource?.hasClipboardContent() ? (clipSource.getClipboardOperation() ?? null) : null;
+		if (!clipOperation) clipCount = 0;
+	}
+
+	const clipFreshId = ({ data }: NodeTransformCallbackContext<FileNode>): FileNode => ({ ...data, id: clipNextId++ });
+
+	function onClipCopy({ paths }: { paths: string[] }) {
+		clipCount = paths.length;
+		clipLine('copy', `Copied ${paths.length} node(s)`);
+		refreshClipboard();
+	}
+
+	function onClipCut({ paths }: { paths: string[] }) {
+		clipCount = paths.length;
+		clipLine('cut', `Cut ${paths.length} node(s) — paste to move them`);
+		refreshClipboard();
+	}
+
+	function onClipPaste(result: { success: boolean; count: number; error?: string }) {
+		clipLine('paste', result.success ? `Pasted ${result.count} node(s)` : `Paste failed: ${result.error}`, result.success ? undefined : 'danger');
+		refreshClipboard();
+	}
+
+	function pasteIntoTarget() {
+		if (!clipTarget.hasClipboardContent()) return clipLine('paste', 'Clipboard is empty — copy or cut in the source first', 'warning');
+		clipTarget.pasteNodes(clipTargetFocused?.path ?? '');
+	}
+
+	function cancelClipCut() {
+		clipSource.cancelCut();
+		clipLine('cut', 'Cut cancelled');
+		refreshClipboard();
+	}
+
+	// ════════════════════════════════════════════════════════════════════
+	// TE04 · Business Scenarios (mock DB)
+	// ════════════════════════════════════════════════════════════════════
 
 	type Scenario = 'A' | 'B' | 'C' | 'D' | 'E';
 
-	// Active scenario tab
-	let activeTab = $state<Scenario>('A');
-
-	// Scenario descriptions
-	const scenarioDescriptions: Record<Scenario, { title: string; description: string; keyFeature: string }> = {
+	const SCENARIOS: Record<Scenario, { title: string; description: string; keyFeature: string }> = {
 		A: {
 			title: 'Full Redraw + State Preservation',
-			description: 'Drag-drop saves to DB, then reloads entire tree from DB. Expanded state is preserved through bind:expandedPaths.',
-			keyFeature: 'bind:expandedPaths'
+			description: 'Every change is saved to the DB, then the whole tree is reloaded from it. The expanded state survives the reload: save it before, assign it back after.',
+			keyFeature: 'expandedPaths'
 		},
 		B: {
 			title: 'Partial Redraw (Recommended)',
-			description: 'Same-tree moves are auto-handled by the library using moveNode(). No full rebuild needed - maximum performance.',
-			keyFeature: 'Auto-handled moveNode()'
+			description: 'The library places every drop itself (a same-tree move, a cross-tree copy). Only the change is saved — no reload.',
+			keyFeature: 'onNodeDrop → ctx.dropped'
 		},
 		C: {
 			title: 'Individual CRUD Operations',
-			description: 'Add, edit, and delete nodes with immediate saves to DB. Each operation is saved individually.',
+			description: 'Add, rename and delete nodes, each saved to the DB at once. A drop copies only the dragged node (the input transform skips its children).',
 			keyFeature: 'addNode() / updateNode() / removeNode()'
 		},
 		D: {
 			title: 'Empty Tree + Build One by One',
-			description: "Start with an empty tree, drag nodes from source or add manually. Each node is saved to DB as it's created.",
-			keyFeature: 'dropPlaceholder + addNode()'
+			description: 'Start empty: drag nodes in from the source or add roots by hand. Each node is saved as it lands.',
+			keyFeature: 'isEmptyDropPlaceholderShown + addNode()'
 		},
 		E: {
 			title: 'Batch Create Then Save',
-			description: 'Build entire tree structure in memory without saving. Use "Save All" to extract and save everything at once.',
-			keyFeature: 'bind:nodes (current state)'
+			description: 'Build the structure without saving anything, then "Save All" writes the current rows in one batch.',
+			keyFeature: 'nodes (current state)'
 		}
 	};
 
-	// Source tree data (shared across all scenarios)
-	const sourceData: ScenarioNode[] = [
+	interface ScenarioNode {
+		id: number;
+		path: string;
+		name: string;
+		icon: string;
+		sortOrder: number;
+	}
+
+	const scenarioSourceData: ScenarioNode[] = [
 		{ id: 1, path: '1', name: 'Documents', icon: '📁', sortOrder: 10 },
 		{ id: 2, path: '1.1', name: 'Report.pdf', icon: '📄', sortOrder: 10 },
 		{ id: 3, path: '1.2', name: 'Presentation.pptx', icon: '📊', sortOrder: 20 },
@@ -540,8 +373,7 @@
 		{ id: 11, path: '3.1', name: 'Song.mp3', icon: '🎵', sortOrder: 10 }
 	];
 
-	// Initial target data for scenarios A, B, C (pre-populated)
-	function createInitialTargetData(): ScenarioNode[] {
+	function projectsData(): ScenarioNode[] {
 		return [
 			{ id: 100, path: '1', name: 'Projects', icon: '📁', sortOrder: 10 },
 			{ id: 101, path: '1.1', name: 'Project Alpha', icon: '📁', sortOrder: 10 },
@@ -555,480 +387,197 @@
 		];
 	}
 
-	// Per-scenario state
-	let nextIdA = $state(1000);
-	let nextIdB = $state(2000);
-	let nextIdC = $state(3000);
-	let nextIdD = $state(4000);
-	let nextIdE = $state(5000);
+	const cloneRows = (rows: ScenarioNode[]) => rows.map((r) => ({ ...r }));
 
-	let targetDataA = $state<ScenarioNode[]>(createInitialTargetData());
-	let targetDataB = $state<ScenarioNode[]>(createInitialTargetData());
-	let targetDataC = $state<ScenarioNode[]>(createInitialTargetData());
-	let targetDataD = $state<ScenarioNode[]>([]); // Empty for scenario D
-	let targetDataE = $state<ScenarioNode[]>([]); // Empty for scenario E
-
-	let mockDatabaseA = $state<ScenarioNode[]>([...createInitialTargetData()]);
-	let mockDatabaseB = $state<ScenarioNode[]>([...createInitialTargetData()]);
-	let mockDatabaseC = $state<ScenarioNode[]>([...createInitialTargetData()]);
-	let mockDatabaseD = $state<ScenarioNode[]>([]);
-	let mockDatabaseE = $state<ScenarioNode[]>([]);
-
-	let activityLogA = $state<LogEntry[]>([]);
-	let activityLogB = $state<LogEntry[]>([]);
-	let activityLogC = $state<LogEntry[]>([]);
-	let activityLogD = $state<LogEntry[]>([]);
-	let activityLogE = $state<LogEntry[]>([]);
-
-	let selectedNodeC = $state<LTreeNode<ScenarioNode> | null>(null);
-	let editNameC = $state('');
-	let unsavedCountE = $state(0);
-
-	// Loading state per scenario
-	let isLoadingA = $state(false);
-	let isLoadingB = $state(false);
-	let isLoadingC = $state(false);
-	let isLoadingD = $state(false);
-	let isLoadingE = $state(false);
-
-	// Tree refs
-	let treeRefA = $state<Tree<ScenarioNode>>(undefined!);
-	let expandedA = $state<Set<string>>(new Set());
-	let treeRefB = $state<Tree<ScenarioNode>>(undefined!);
-	let treeRefC = $state<Tree<ScenarioNode>>(undefined!);
-	let treeRefD = $state<Tree<ScenarioNode>>(undefined!);
-	let treeRefE = $state<Tree<ScenarioNode>>(undefined!);
-
-	// Logging helpers
-	function addLogA(name: string, detail: string, variant?: LogVariant) {
-		activityLogA = [...activityLogA.slice(-49), logLine(name, detail, variant)];
-	}
-	function addLogB(name: string, detail: string, variant?: LogVariant) {
-		activityLogB = [...activityLogB.slice(-49), logLine(name, detail, variant)];
-	}
-	function addLogC(name: string, detail: string, variant?: LogVariant) {
-		activityLogC = [...activityLogC.slice(-49), logLine(name, detail, variant)];
-	}
-	function addLogD(name: string, detail: string, variant?: LogVariant) {
-		activityLogD = [...activityLogD.slice(-49), logLine(name, detail, variant)];
-	}
-	function addLogE(name: string, detail: string, variant?: LogVariant) {
-		activityLogE = [...activityLogE.slice(-49), logLine(name, detail, variant)];
+	// Simulated DB round-trip, 50–450 ms.
+	async function latency(): Promise<number> {
+		const ms = Math.floor(Math.random() * 400) + 50;
+		await new Promise((r) => setTimeout(r, ms));
+		return ms;
 	}
 
-	// Simulated DB operations with random latency (50-450ms)
-	async function simulateLatency(): Promise<number> {
-		const delay = Math.floor(Math.random() * 400) + 50; // 50-450ms
-		await new Promise((r) => setTimeout(r, delay));
-		return delay;
-	}
+	class ScenarioState {
+		nodes = $state.raw<ScenarioNode[]>([]);
+		db = $state.raw<ScenarioNode[]>([]);
+		log = $state.raw<LogEntry[]>([]);
+		expanded = $state.raw<Set<string>>(new Set());
+		focused = $state<LTreeNode<ScenarioNode> | null>(null);
+		isLoading = $state(false);
+		unsaved = $state(0);
+		tree = $state<Tree<ScenarioNode>>();
+		nextId = 0;
+		key: Scenario;
+		seed: () => ScenarioNode[];
+		firstId: number;
 
-	// ── Scenario A: Full Redraw ──────────────────────────────────────────
-	function getNextPathSegmentA(parentPath: string): string {
-		const children = mockDatabaseA.filter((n) => {
-			if (parentPath === '') {
-				return !n.path.includes('.');
-			}
-			const prefix = parentPath + '.';
-			return n.path.startsWith(prefix) && !n.path.slice(prefix.length).includes('.');
-		});
-		return String(children.length + 1);
-	}
-
-	async function handleDropA(ctx: NodeDropContext<ScenarioNode>) {
-		const dropNode = ctx.target?.node ?? null;
-		const draggedNode = ctx.source.node!;
-		const { position, operation } = ctx;
-		const isSameTree = draggedNode.treeId === 'tree-a';
-
-		// Step 1: Save expanded state BEFORE any changes
-		const expandedPaths = [...expandedA];
-		addLogA('state', `Saved ${expandedPaths.length} expanded paths`);
-
-		isLoadingA = true;
-
-		if (isSameTree && operation === 'move') {
-			addLogA('move', `Moving "${draggedNode.data?.name}" ${position} "${dropNode?.data?.name || 'root'}"`);
-			const delay = await simulateLatency();
-			const nodeData = mockDatabaseA.find((n) => n.id === draggedNode.data?.id);
-			if (nodeData) {
-				addLogA('db', `Saved move to DB (${delay}ms)`, 'success');
-			}
-		} else {
-			const parentPath = dropNode === null ? '' : position === 'child' ? dropNode.path : dropNode.parentPath || '';
-			const pathSegment = getNextPathSegmentA(parentPath);
-			const rootPath = parentPath ? `${parentPath}.${pathSegment}` : pathSegment;
-
-			let rootSortOrder = 10;
-			if (dropNode && position === 'before') {
-				rootSortOrder = (dropNode.data?.sortOrder ?? 10) - 5;
-			} else if (dropNode && position === 'after') {
-				rootSortOrder = (dropNode.data?.sortOrder ?? 10) + 5;
-			} else if (position === 'child') {
-				rootSortOrder = 10;
-			}
-
-			const nodesToAdd: ScenarioNode[] = [];
-			let isRoot = true;
-
-			function collectScenarioNodes(node: LTreeNode<ScenarioNode>, newPath: string) {
-				nodesToAdd.push({
-					...node.data!,
-					id: nextIdA++,
-					path: newPath,
-					sortOrder: isRoot ? rootSortOrder : node.data?.sortOrder || 10
-				});
-				isRoot = false;
-
-				const children = Object.values(node.children || {});
-				children.forEach((child, index) => {
-					const childPath = `${newPath}.${index + 1}`;
-					collectScenarioNodes(child, childPath);
-				});
-			}
-
-			collectScenarioNodes(draggedNode, rootPath);
-
-			const delay = await simulateLatency();
-			mockDatabaseA = [...mockDatabaseA, ...nodesToAdd];
-			addLogA('add', `Added ${nodesToAdd.length} node(s) at "${rootPath}" with sortOrder=${rootSortOrder} (${position} ${dropNode?.data?.name || 'root'}) (${delay}ms)`);
+		constructor(key: Scenario, seed: () => ScenarioNode[], firstId: number) {
+			this.key = key;
+			this.seed = seed;
+			this.firstId = firstId;
+			this.reset(false);
 		}
 
-		// Step 2: Reload FULL tree from database (simulating server round-trip)
-		addLogA('db', `Reloading tree from DB...`, 'info');
-		const reloadDelay = await simulateLatency();
-		targetDataA = [...mockDatabaseA];
-		addLogA('db', `Loaded ${mockDatabaseA.length} records (${reloadDelay}ms)`);
+		line(name: string, detail: string, variant?: LogVariant) {
+			this.log = [...this.log.slice(-49), logLine(name, detail, variant)];
+		}
 
-		// Step 3: Restore expanded state
-		await tick();
-		expandedA = new Set(expandedPaths);
-		addLogA('state', `Restored ${expandedPaths.length} expanded paths`);
+		reset(shouldLog = true) {
+			this.nodes = this.seed();
+			this.db = this.seed();
+			this.log = [];
+			this.unsaved = 0;
+			this.nextId = this.firstId;
+			if (shouldLog) this.line('reset', this.db.length ? 'Reset to the initial state' : 'Cleared the tree and the DB');
+		}
 
-		isLoadingA = false;
+		async save(what: string) {
+			this.isLoading = true;
+			const ms = await latency();
+			this.db = cloneRows(this.nodes);
+			this.line('db', `Saved ${what} (${ms} ms)`, 'success');
+			this.isLoading = false;
+		}
 	}
 
-	async function reloadFromDbA() {
-		const expandedPaths = [...expandedA];
-		addLogA('db', `Reloading from DB (saving ${expandedPaths.length} expanded paths)...`, 'info');
+	const scenarios: ScenarioState[] = [
+		new ScenarioState('A', projectsData, 1000),
+		new ScenarioState('B', projectsData, 2000),
+		new ScenarioState('C', projectsData, 3000),
+		new ScenarioState('D', () => [], 4000),
+		new ScenarioState('E', () => [], 5000)
+	];
 
-		isLoadingA = true;
-		const delay = await simulateLatency();
-		targetDataA = [...mockDatabaseA];
+	let activeTab = $state<Scenario>('A');
+	const active = $derived(scenarios.find((s) => s.key === activeTab)!);
 
-		await tick();
-		expandedA = new Set(expandedPaths);
-		addLogA('db', `Reload complete (${delay}ms), restored expanded state`);
-		isLoadingA = false;
+	// The source only gives: nothing can be dropped on it.
+	const rejectDrop = () => false as const;
+
+	// A node arriving from ANOTHER tree → force a copy, which the library then places itself.
+	// Same-tree drags stay moves.
+	const copyFromOtherTree =
+		(treeId: string) =>
+		({ dragged }: BeforeDropContext<ScenarioNode>) =>
+			dragged[0]?.node?.treeId === treeId ? undefined : { operation: 'copy' as const };
+
+	// The input transform mints DB ids for the copies; C and D take only the dragged node
+	// (null skips its children).
+	function scenarioTransform(sc: ScenarioState) {
+		const isSingle = sc.key === 'C' || sc.key === 'D';
+		return ({ data, isRoot }: NodeTransformCallbackContext<ScenarioNode>): ScenarioNode | null =>
+			isSingle && !isRoot ? null : { ...data, id: sc.nextId++ };
 	}
 
-	function resetA() {
-		mockDatabaseA = [...createInitialTargetData()];
-		targetDataA = [...mockDatabaseA];
-		activityLogA = [];
-		nextIdA = 1000;
-		addLogA('reset', 'Reset to initial state');
+	// Rows a drop placed: each placed root + its subtree.
+	function rowCount(node: LTreeNode<ScenarioNode> | null): number {
+		return node ? 1 + Object.values(node.children).reduce((n, c) => n + rowCount(c), 0) : 0;
 	}
 
-	// ── Scenario B: Partial Redraw ───────────────────────────────────────
-	async function handleDropB(ctx: NodeDropContext<ScenarioNode>) {
-		const dropNode = ctx.target?.node ?? null;
-		const draggedNode = ctx.source.node!;
-		const { position, operation } = ctx;
-		const isSameTree = draggedNode.treeId === 'tree-b';
+	function describeDrop({ dragged, dropped, target, position, operation }: NodeDropContext<ScenarioNode>) {
+		// A node from another tree is a path-only ref here — name the copies instead.
+		const names = (dropped?.length ? dropped : dragged).map((r) => `"${r.node?.data?.name ?? r.path}"`).join(', ');
+		const where = target?.node ? `${position} "${target.node.data?.name}"` : 'at root';
+		const rows = (dropped ?? []).reduce((n, r) => n + rowCount(r.node), 0);
+		return `${operation === 'copy' ? 'Copied' : 'Moved'} ${names} ${where} (${rows} row(s))`;
+	}
 
-		isLoadingB = true;
+	const droppedRows = (ctx: NodeDropContext<ScenarioNode>) => (ctx.dropped ?? []).reduce((n, r) => n + rowCount(r.node), 0);
 
-		if (isSameTree && operation === 'move') {
-			addLogB('move', `[AUTO-HANDLED] Moved "${draggedNode.data?.name}" ${position} "${dropNode?.data?.name || 'root'}"`);
-			const delay = await simulateLatency();
-			addLogB('db', `Saved to DB (${delay}ms) - no tree rebuild needed!`, 'success');
-		} else {
-			const parentPath = dropNode === null ? '' : position === 'child' ? dropNode.path : dropNode.parentPath || '';
-
-			let rootSortOrder = 10;
-			if (dropNode && position === 'before') {
-				rootSortOrder = (dropNode.data?.sortOrder ?? 10) - 5;
-			} else if (dropNode && position === 'after') {
-				rootSortOrder = (dropNode.data?.sortOrder ?? 10) + 5;
+	async function onScenarioDrop(sc: ScenarioState, ctx: NodeDropContext<ScenarioNode>) {
+		const what = describeDrop(ctx);
+		switch (sc.key) {
+			case 'A': {
+				const saved = new Set(sc.expanded);
+				sc.line('tree', what);
+				sc.line('state', `Saved ${saved.size} expanded paths`);
+				await tick(); // bind:nodes has the new rows after a microtask
+				await sc.save('the change');
+				sc.isLoading = true;
+				sc.line('db', 'Reloading the whole tree from the DB…', 'info');
+				const ms = await latency();
+				sc.nodes = cloneRows(sc.db);
+				sc.line('db', `Loaded ${sc.db.length} records (${ms} ms)`);
+				await tick();
+				sc.expanded = saved;
+				sc.line('state', `Restored ${saved.size} expanded paths`);
+				sc.isLoading = false;
+				break;
 			}
-
-			let isFirst = true;
-			const result = treeRefB.duplicateNode(draggedNode, parentPath, ({ data }) => {
-				const order = isFirst ? rootSortOrder : data.sortOrder || 10;
-				isFirst = false;
-				return { ...data, id: nextIdB++, path: '', sortOrder: order };
-			});
-
-			if (result.success) {
-				addLogB('copy', `Copied ${result.count} node(s) with sortOrder=${rootSortOrder} (${position} ${dropNode?.data?.name || 'root'})`);
-				const delay = await simulateLatency();
-				addLogB('db', `Saved to DB (${delay}ms)`, 'success');
-			}
+			case 'B':
+			case 'C':
+			case 'D':
+				sc.line('tree', `${what} — placed by the library`);
+				await tick();
+				await sc.save(`${droppedRows(ctx)} row(s), no reload`);
+				break;
+			case 'E':
+				sc.unsaved += droppedRows(ctx);
+				sc.line('tree', `${what} — NOT saved (${sc.unsaved} unsaved)`, 'warning');
+				break;
 		}
-
-		isLoadingB = false;
 	}
 
-	function resetB() {
-		targetDataB = [...createInitialTargetData()];
-		mockDatabaseB = [...createInitialTargetData()];
-		activityLogB = [];
-		nextIdB = 2000;
-		addLogB('reset', 'Reset to initial state');
-	}
-
-	// ── Scenario C: Individual CRUD ──────────────────────────────────────
-	async function handleDropC(ctx: NodeDropContext<ScenarioNode>) {
-		const dropNode = ctx.target?.node ?? null;
-		const draggedNode = ctx.source.node!;
-		const { position, operation } = ctx;
-		const isSameTree = draggedNode.treeId === 'tree-c';
-
-		isLoadingC = true;
-
-		if (isSameTree && operation === 'move') {
-			addLogC('move', `Moved "${draggedNode.data?.name}"`);
-			const delay = await simulateLatency();
-			addLogC('db', `Saved move to DB (${delay}ms)`, 'success');
-		} else {
-			const parentPath = dropNode === null ? '' : position === 'child' ? dropNode.path : dropNode.parentPath || '';
-
-			let sortOrder = 10;
-			if (dropNode && position === 'before') {
-				sortOrder = (dropNode.data?.sortOrder ?? 10) - 5;
-			} else if (dropNode && position === 'after') {
-				sortOrder = (dropNode.data?.sortOrder ?? 10) + 5;
-			}
-
-			const newNode: ScenarioNode = { ...draggedNode.data!, id: nextIdC++, path: '', sortOrder };
-
-			const result = treeRefC.addNode(parentPath, newNode);
-			if (result.success) {
-				const delay = await simulateLatency();
-				mockDatabaseC = [...mockDatabaseC, result.node!.data!];
-				addLogC('add', `Added "${newNode.name}" with sortOrder=${sortOrder} (${position} ${dropNode?.data?.name || 'root'}) (${delay}ms)`);
-			}
-		}
-
-		isLoadingC = false;
-	}
-
-	async function handleAddC() {
-		const parentPath = selectedNodeC?.path || '';
-		const newNode: ScenarioNode = {
-			id: nextIdC++,
-			path: '',
-			name: `New Item ${nextIdC}`,
-			icon: '📄',
-			sortOrder: 10
-		};
-
-		isLoadingC = true;
-		const result = treeRefC.addNode(parentPath, newNode);
-		if (result.success) {
-			const delay = await simulateLatency();
-			mockDatabaseC = [...mockDatabaseC, result.node!.data!];
-			addLogC('add', `Added "${newNode.name}" under "${parentPath || 'root'}" - saved to DB (${delay}ms)`, 'success');
-		}
-		isLoadingC = false;
-	}
-
-	async function handleUpdateC() {
-		if (!selectedNodeC || !editNameC.trim()) return;
-
-		isLoadingC = true;
-		const result = treeRefC.updateNode(selectedNodeC.path, { name: editNameC.trim() });
-		if (result.success) {
-			const delay = await simulateLatency();
-			const dbNode = mockDatabaseC.find((n) => n.id === selectedNodeC!.data?.id);
-			if (dbNode) dbNode.name = editNameC.trim();
-			addLogC('update', `Updated "${selectedNodeC.path}" to "${editNameC}" - saved to DB (${delay}ms)`, 'success');
-		}
-		isLoadingC = false;
-	}
-
-	async function handleDeleteC() {
-		if (!selectedNodeC) return;
-
-		isLoadingC = true;
-		const nodeName = selectedNodeC.data?.name;
-		const result = treeRefC.removeNode(selectedNodeC.path);
-		if (result.success) {
-			const delay = await simulateLatency();
-			mockDatabaseC = mockDatabaseC.filter((n) => n.id !== selectedNodeC!.data?.id);
-			addLogC('delete', `Deleted "${nodeName}" - saved to DB (${delay}ms)`, 'success');
-			selectedNodeC = null;
-		}
-		isLoadingC = false;
-	}
-
-	function onNodeClickC(ctx: NodeRef<ScenarioNode>) {
-		selectedNodeC = ctx.node;
-		editNameC = ctx.node?.data?.name || '';
-	}
-
-	function resetC() {
-		targetDataC = [...createInitialTargetData()];
-		mockDatabaseC = [...createInitialTargetData()];
-		activityLogC = [];
-		nextIdC = 3000;
-		selectedNodeC = null;
-		editNameC = '';
-		addLogC('reset', 'Reset to initial state');
-	}
-
-	// ── Scenario D: Empty + One by One ───────────────────────────────────
-	async function handleDropD(ctx: NodeDropContext<ScenarioNode>) {
-		const dropNode = ctx.target?.node ?? null;
-		const draggedNode = ctx.source.node!;
-		const { position, operation } = ctx;
-		const isSameTree = draggedNode.treeId === 'tree-d';
-
-		isLoadingD = true;
-
-		if (isSameTree && operation === 'move') {
-			addLogD('move', `Moved "${draggedNode.data?.name}"`);
-			const delay = await simulateLatency();
-			addLogD('db', `Saved to DB (${delay}ms)`, 'success');
-			isLoadingD = false;
+	async function scenarioAdd(sc: ScenarioState, parentPath: string, name: string, icon: string) {
+		const result = sc.tree!.addNode(parentPath, { id: sc.nextId++, path: '', name, icon, sortOrder: 100 });
+		if (!result.success) return sc.line('error', String(result.error), 'danger');
+		if (sc.key === 'E') {
+			sc.unsaved++;
+			sc.line('tree', `Added "${name}" — NOT saved (${sc.unsaved} unsaved)`, 'warning');
 			return;
 		}
-
-		const parentPath = dropNode === null ? '' : position === 'child' ? dropNode.path : dropNode.parentPath || '';
-
-		let sortOrder = 10;
-		if (dropNode && position === 'before') {
-			sortOrder = (dropNode.data?.sortOrder ?? 10) - 5;
-		} else if (dropNode && position === 'after') {
-			sortOrder = (dropNode.data?.sortOrder ?? 10) + 5;
-		}
-
-		const newNode: ScenarioNode = { ...draggedNode.data!, id: nextIdD++, path: '', sortOrder };
-
-		const result = treeRefD.addNode(parentPath, newNode);
-		if (result.success) {
-			const delay = await simulateLatency();
-			mockDatabaseD = [...mockDatabaseD, result.node!.data!];
-			addLogD('add', `Added "${newNode.name}" with sortOrder=${sortOrder} (${position} ${dropNode?.data?.name || 'root'}) (${delay}ms)`);
-		}
-
-		isLoadingD = false;
+		sc.line('tree', `Added "${name}" ${parentPath ? `under "${sc.tree!.getNodeByPath(parentPath)?.data?.name}"` : 'at root'}`);
+		await tick();
+		await sc.save(`"${name}"`);
 	}
 
-	async function addRootNodeD() {
-		const newNode: ScenarioNode = { id: nextIdD++, path: '', name: `Root ${nextIdD}`, icon: '📁', sortOrder: 10 };
+	// A file holds no children: a new child of a file lands in the file's folder.
+	const folderOf = (node: LTreeNode<ScenarioNode> | null) =>
+		!node ? '' : isFileFolder(node) ? node.path : (node.parentPath ?? '');
 
-		isLoadingD = true;
-		const result = treeRefD.addNode('', newNode);
-		if (result.success) {
-			const delay = await simulateLatency();
-			mockDatabaseD = [...mockDatabaseD, result.node!.data!];
-			addLogD('add', `Added root node "${newNode.name}" - saved to DB (${delay}ms)`, 'success');
-		}
-		isLoadingD = false;
+	async function scenarioRename(sc: ScenarioState) {
+		const node = sc.focused;
+		if (!node) return sc.line('rename', 'Select a node first', 'warning');
+		const name = prompt('Rename:', node.data?.name ?? '')?.trim();
+		if (!name) return;
+		if (!sc.tree!.updateNode(node.path, { name }).success) return;
+		sc.line('tree', `Renamed "${node.path}" to "${name}"`);
+		await tick();
+		await sc.save(`"${name}"`);
 	}
 
-	function clearD() {
-		targetDataD = [];
-		mockDatabaseD = [];
-		activityLogD = [];
-		nextIdD = 4000;
-		addLogD('reset', 'Cleared tree and database');
+	async function scenarioDelete(sc: ScenarioState) {
+		const node = sc.focused;
+		if (!node) return sc.line('delete', 'Select a node first', 'warning');
+		const name = node.data?.name;
+		if (!sc.tree!.removeNode(node.path).success) return;
+		sc.line('tree', `Deleted "${name}"`);
+		await tick();
+		await sc.save(`the delete of "${name}"`);
 	}
 
-	// ── Scenario E: Batch Create Then Save ───────────────────────────────
-	function handleDropE(ctx: NodeDropContext<ScenarioNode>) {
-		const dropNode = ctx.target?.node ?? null;
-		const draggedNode = ctx.source.node!;
-		const { position, operation } = ctx;
-		const isSameTree = draggedNode.treeId === 'tree-e';
-
-		if (isSameTree && operation === 'move') {
-			addLogE('move', `Moved "${draggedNode.data?.name}" (not saved yet)`, 'warning');
-			unsavedCountE++;
-			return;
-		}
-
-		const parentPath = dropNode === null ? '' : position === 'child' ? dropNode.path : dropNode.parentPath || '';
-
-		let rootSortOrder = 10;
-		if (dropNode && position === 'before') {
-			rootSortOrder = (dropNode.data?.sortOrder ?? 10) - 5;
-		} else if (dropNode && position === 'after') {
-			rootSortOrder = (dropNode.data?.sortOrder ?? 10) + 5;
-		}
-
-		let isFirst = true;
-		const result = treeRefE.duplicateNode(draggedNode, parentPath, ({ data }) => {
-			const order = isFirst ? rootSortOrder : data.sortOrder || 10;
-			isFirst = false;
-			return { ...data, id: nextIdE++, path: '', sortOrder: order };
-		});
-
-		if (result.success) {
-			unsavedCountE += result.count;
-			addLogE('add', `Added ${result.count} node(s) with sortOrder=${rootSortOrder} (${position} ${dropNode?.data?.name || 'root'}) - NOT saved`, 'warning');
-		}
+	async function reloadA(sc: ScenarioState) {
+		const saved = new Set(sc.expanded);
+		sc.isLoading = true;
+		sc.line('db', `Reloading from the DB (keeping ${saved.size} expanded paths)…`, 'info');
+		const ms = await latency();
+		sc.nodes = cloneRows(sc.db);
+		await tick();
+		sc.expanded = saved;
+		sc.line('db', `Reloaded ${sc.db.length} records (${ms} ms), expanded state restored`);
+		sc.isLoading = false;
 	}
 
-	function addRootNodeE() {
-		const newNode: ScenarioNode = { id: nextIdE++, path: '', name: `Item ${nextIdE}`, icon: '📄', sortOrder: 10 };
-
-		const result = treeRefE.addNode('', newNode);
-		if (result.success) {
-			unsavedCountE++;
-			addLogE('add', `Added "${newNode.name}" (NOT saved - ${unsavedCountE} unsaved total)`, 'warning');
-		}
+	async function saveAllE(sc: ScenarioState) {
+		sc.isLoading = true;
+		sc.line('db', `Batch-inserting ${sc.nodes.length} rows…`, 'info');
+		const ms = await latency();
+		sc.db = cloneRows(sc.nodes);
+		sc.unsaved = 0;
+		sc.line('db', `Saved ${sc.db.length} rows in one batch (${ms} ms)`, 'success');
+		sc.isLoading = false;
 	}
 
-	async function saveAllE() {
-		isLoadingE = true;
-
-		const allData = $state.snapshot(targetDataE) as ScenarioNode[];
-		addLogE('save', `Extracting ${allData.length} nodes from bind:nodes...`, 'info');
-
-		const delay1 = await simulateLatency();
-		addLogE('save', `Preparing batch insert (${delay1}ms)...`, 'info');
-		const delay2 = await simulateLatency();
-
-		mockDatabaseE = [...allData];
-		unsavedCountE = 0;
-		addLogE('save', `Batch saved ${allData.length} nodes to DB! (total: ${delay1 + delay2}ms)`, 'success');
-
-		isLoadingE = false;
-	}
-
-	function clearE() {
-		targetDataE = [];
-		mockDatabaseE = [];
-		activityLogE = [];
-		nextIdE = 5000;
-		unsavedCountE = 0;
-		addLogE('reset', 'Cleared tree (database was already empty)');
-	}
-
-	// Get current scenario's activity log
-	function getCurrentLog(): LogEntry[] {
-		switch (activeTab) {
-			case 'A': return activityLogA;
-			case 'B': return activityLogB;
-			case 'C': return activityLogC;
-			case 'D': return activityLogD;
-			case 'E': return activityLogE;
-		}
-	}
-
-	// Get current scenario's mock database
-	function getCurrentDb(): ScenarioNode[] {
-		switch (activeTab) {
-			case 'A': return mockDatabaseA;
-			case 'B': return mockDatabaseB;
-			case 'C': return mockDatabaseC;
-			case 'D': return mockDatabaseD;
-			case 'E': return mockDatabaseE;
-		}
-	}
+	const focusedName = (n: LTreeNode<EditorNode> | null) => (n ? `${n.data?.name} (${n.path})` : '(none)');
 </script>
 
 <svelte:head>
@@ -1038,890 +587,548 @@
 <header class="example-header">
 	<a href="/" class="back-link">&larr; Back to Examples</a>
 	<h1>Tree Editor</h1>
-	<p class="subtitle">
-		Add, remove, move, and clipboard-edit nodes — plus real-world DB-integration workflows.
-	</p>
+	<p class="subtitle">Add / remove / rename, multi-select + clipboard, drag &mdash; a full editing workbench</p>
 	<RenderModeSwitch />
 </header>
 
-<!-- Main Editor -->
+<!-- TE01 · Interactive Tree Editor -->
 <div class="card">
 	<h2>TE01 · Interactive Tree Editor</h2>
 	<p class="description">
-		Click to select a node (double-click to expand), then use the controls to add
-		children, remove, or reorder. <strong>Ctrl/Cmd+click</strong> or
-		<strong>Shift+click</strong> to multi-select, then <strong>Ctrl/Cmd+C / X / V</strong>
-		to copy, cut, and paste — paste lands under the focused node (or at root), and a
-		pasted copy whose name already exists there becomes <em>"Name Copy 1"</em>, <em>"Name Copy 2"</em>, …. Copying a
-		node and pasting it without moving (<strong>Ctrl/Cmd+C</strong> then
-		<strong>Ctrl/Cmd+V</strong>) drops the copy next to it in the same folder. Cut nodes
-		dim until pasted; <strong>Esc</strong> cancels a pending cut. <strong>Delete</strong>
-		removes the selected node(s). Drag and drop also moves nodes. Some files carry an
-		internal <code>secret</code> token —
-		<code>nodeOutputTransformationCallback</code> redacts it on copy, so a pasted copy shows
-		<em>🔒 redacted</em> while the original keeps its value. Pasting onto a file (which
-		can't hold children) drops the copy beside it instead of inside.
+		Click a node to select it &mdash; the toolbar acts on the focused node. <strong>Add child</strong>,
+		<strong>add sibling</strong>, <strong>rename</strong> (<kbd>F2</kbd>), <strong>delete</strong> or
+		<strong>move up / down</strong>; <strong>right-click</strong> a node for the same actions plus the
+		built-in Copy / Cut / Paste / Delete; <strong>drag</strong> to move (<kbd>Ctrl</kbd>+drag copies, <code>isCopyAllowed</code>).
+		<kbd>Ctrl/Cmd+click</kbd> and <kbd>Shift+click</kbd> multi-select; <kbd>Ctrl/Cmd+C / X / V</kbd>,
+		<kbd>Delete</kbd> and <kbd>Esc</kbd> (cancel a cut) are built in &mdash; a paste lands under the
+		focused node, a cut node dims until pasted.
 	</p>
+	<ul>
+		<li><code>nodeOutputTransformationCallback</code> redacts the <code>secret</code> some files carry: a pasted copy shows <em>🔒 redacted</em>, the original keeps its value.</li>
+		<li><code>nodeInputTransformationCallback</code> gives each copy a fresh id, and a root whose name is taken where it lands becomes <em>"Name Copy 1"</em>, <em>"Name Copy 2"</em>, … (<code>uniqueName</code>).</li>
+		<li><code>beforePasteCallback</code>: Ctrl+C then Ctrl+V on the copied node itself duplicates it in place (into its parent).</li>
+		<li>Files hold no children: <code>getAllowedDropPositionsCallback</code> allows only before / after on them, so a drop or a paste onto a file lands beside it.</li>
+		<li><code>beforeDeleteCallback</code> skips a folder that still has contents; <code>beforeDropCallback</code> rejects an image dropped into <em>Documents</em>.</li>
+	</ul>
 
-	<div class="editor-layout">
-		<div class="tree-section">
-			<div class="tree-container" class:tree-container-tall={!getTreeProps().isVirtualScrollEnabled}>
+	<div class="controls">
+		<span>Focused: <strong data-testid="te-focused">{focusedName(focused)}</strong></span>
+		<span class="pill pill--info" data-testid="te-count">{editorNodes.length} nodes</span>
+	</div>
+
+	<div class="grid" style="--grid-min: 300px; --grid-gap: 1rem">
+		<div>
+			<div class="tree-container" class:tree-container-tall={!getTreeProps().isVirtualScrollEnabled} data-testid="te-tree">
 				<Tree
-					bind:this={treeRef}
-					nodes={treeData}
-					idMember="id"
-					pathMember="path"
+					bind:this={editorTree}
+					bind:nodes={editorNodes}
+					bind:focusedNode={focused}
+					displayValueMember="name"
 					orderMember="sortOrder"
-					sortCallback={sortByOrder}
-					isSorted={true}
-					expandLevel={3}
+					expandLevel={2}
 					clickBehavior="select"
 					selectionMode="multiple"
 					dragDropMode="both"
-					getIsDraggableCallback={() => true}
-					getIsDropAllowedCallback={() => true}
+					isCopyAllowed={true}
 					getAllowedDropPositionsCallback={({ node }): DropPosition[] | undefined =>
-						canHaveChildren(node) ? undefined : ['before', 'after']}
-					bind:focusedNode={selectedNode}
-					bind:selectedPaths={selectedPaths}
-					beforeKeydownCallback={handleTreeKeydown}
-					onNodeCopy={({ paths }) => { if (!suppressClipboardLog) addLog('copy', `Copied ${paths.length} node(s) to clipboard`); }}
-					onNodeCut={({ paths }) => addLog('cut', `Cut ${paths.length} node(s) — paste to move`)}
-					onNodePaste={(result) => { if (!suppressClipboardLog) addLog('paste', result.success ? `Pasted ${result.count} node(s)` : `Paste failed: ${result.error}`, result.success ? undefined : 'danger'); }}
-					beforePasteCallback={beforePaste}
-					nodeOutputTransformationCallback={cleanOnCopy}
-					nodeInputTransformationCallback={pasteTransform}
-					beforeDropCallback={beforeDrop}
-					onNodeDrop={handleDrop}
-					onNodeDragStart={handleDragStart}
-					{dropZoneMode}
-					{dropZoneLayout}
-					{dropZoneStart}
-					{dropZoneMaxWidth}
+						isFolder(node) ? undefined : ['before', 'after']}
+					nodeOutputTransformationCallback={redactSecret}
+					nodeInputTransformationCallback={freshCopy}
+					beforePasteCallback={duplicateInPlace}
+					beforeDeleteCallback={guardDelete}
+					beforeDropCallback={guardDrop}
+					beforeKeydownCallback={onEditorKeydown}
+					getContextMenuItemsCallback={editorMenu}
+					onNodeDrop={onEditorDrop}
+					onNodeCopy={({ paths }) => log('copy', `Copied ${paths.length} node(s)`)}
+					onNodeCut={({ paths }) => log('cut', `Cut ${paths.length} node(s) — paste to move them`)}
+					onNodePaste={(r) =>
+						log('paste', r.success ? `Pasted ${r.count} node(s)${r.skipped ? `, skipped ${r.skipped}` : ''}` : `Paste failed: ${r.error}`, r.success ? undefined : 'danger')}
+					onNodeDelete={({ paths }) => log('delete', `Deleted ${paths.length} node(s)`)}
 					{...getTreeProps()}
 				>
-					{#snippet nodeTemplate(node: any)}
-						<span
-							class:selected-node={selectedNode?.path === node.path}
-							class:cut-dimmed={cutPaths.has(node.path)}
-						>
+					{#snippet nodeTemplate(node: LTreeNode<EditorNode>)}
+						<span class="te-node">
 							{node.data?.icon} {node.data?.name}
-							<span class="node-type">{node.data?.type}</span>
-							{#if node.data?.secret}
-								<span class="node-secret">{node.data.secret}</span>
-							{/if}
+							<span class="te-node__type">{node.data?.type}</span>
+							{#if node.data?.secret}<span class="te-node__secret">{node.data.secret}</span>{/if}
 						</span>
 					{/snippet}
 				</Tree>
 			</div>
-			{#if dropWarning}
-				<div class="note warning">
-					{dropWarning}
-				</div>
+			{#if warning}
+				<div class="note danger" data-testid="te-warning">{warning}</div>
 			{/if}
+
+			<div class="output mt-1">
+				<p class="output-label">Activity log:</p>
+				<LogPanel entries={editorLog} empty="No activity yet. Select a node and use the toolbar, the menu or Ctrl/Cmd+C / X / V." />
+			</div>
 		</div>
 
-		<div class="controls-section">
+		<div class="card-grid" style="--grid-min: 220px; --grid-gap: 1rem">
 			<div class="demo-card">
 				<h3>Add Node</h3>
-				<p>
-					{selectedNode ? `Adding to: ${selectedNode.data?.name}` : 'Adding at root level'}
-				</p>
+				<p>{focused ? `Adding under: ${focused.data?.name}` : 'Adding at root level'}</p>
 				<div class="field-row">
 					<input
-						class="field-grow"
 						type="text"
+						class="field-grow"
 						placeholder="Node name"
-						bind:value={newNodeName}
-						onkeydown={(e) => e.key === 'Enter' && handleAddNode()}
+						data-testid="te-name"
+						bind:value={newName}
+						onkeydown={(e) => e.key === 'Enter' && addChild()}
 					/>
-					<select bind:value={newNodeIcon}>
+					<select bind:value={newIcon} data-testid="te-icon">
 						<option value="📄">📄 File</option>
 						<option value="📁">📁 Folder</option>
-						<option value="📂">📂 Open Folder</option>
 						<option value="🖼️">🖼️ Image</option>
 						<option value="🎵">🎵 Music</option>
 						<option value="📝">📝 Note</option>
-						<option value="🚀">🚀 Project</option>
 					</select>
 				</div>
-				<button class="mt-1" onclick={handleAddNode}>Add Node</button>
+				<div class="field-row mt-1">
+					<button onclick={addChild}>Add child</button>
+					<button class="secondary" onclick={addSibling}>Add sibling</button>
+				</div>
 			</div>
 
 			<div class="demo-card">
-				<h3>Move Node</h3>
-				<p>
-					{selectedNode ? `Moving: ${selectedNode.data?.name}` : 'Select a node first'}
-				</p>
+				<h3>Edit Node</h3>
+				<p>Acts on the focused node (Delete: on the selection)</p>
 				<div class="field-row">
-					<button class="secondary field-grow" onclick={handleMoveUp} disabled={!selectedNode}>
-						Move Up
-					</button>
-					<button class="secondary field-grow" onclick={handleMoveDown} disabled={!selectedNode}>
-						Move Down
-					</button>
+					<button onclick={() => rename()}>Rename&hellip;</button>
+					<button class="btn-danger" onclick={deleteSelected}>Delete</button>
 				</div>
 			</div>
 
 			<div class="demo-card">
-				<h3>Remove Node</h3>
-				<button class="btn-danger" onclick={handleRemoveNode} disabled={!selectedNode}>
-					Remove Selected
-				</button>
-			</div>
-
-			<div class="demo-card">
-				<h3>Actions</h3>
+				<h3>Reorder</h3>
+				<p>Move the focused node among its siblings</p>
 				<div class="field-row">
-					<button class="secondary field-grow" onclick={handleExport}>Export to Console</button>
-					<button class="secondary field-grow" onclick={resetTree}>Reset Tree</button>
+					<button class="secondary" onclick={() => move(-1)}>Move up</button>
+					<button class="secondary" onclick={() => move(1)}>Move down</button>
 				</div>
 			</div>
 
 			<div class="demo-card">
-				<h3>Drop Zones</h3>
-				<div class="control-row">
-					<div class="control-group">
-						<label for="dz-mode">Mode</label>
-						<select id="dz-mode" bind:value={dropZoneMode}>
-							<option value="floating">Floating</option>
-							<option value="glow">Glow</option>
-						</select>
-					</div>
-					<div class="control-group">
-						<label for="dz-start">Start</label>
-						<input id="dz-start" class="w-sm" type="text" bind:value={dropZoneStart} placeholder="50% or 50px" />
-					</div>
-					{#if dropZoneMode === 'floating'}
-						<div class="control-group">
-							<label for="dz-layout">Layout</label>
-							<select id="dz-layout" bind:value={dropZoneLayout}>
-								<option value="around">Around</option>
-								<option value="before">Before</option>
-								<option value="after">After</option>
-								<option value="wave">Wave</option>
-								<option value="wave2">Wave2</option>
-							</select>
-						</div>
-						<div class="control-group">
-							<label for="dz-max-width">Max W</label>
-							<input id="dz-max-width" class="w-sm" type="number" bind:value={dropZoneMaxWidth} min="50" max="300" />
-						</div>
-					{/if}
+				<h3>Tree</h3>
+				<div class="field-row">
+					<button class="btn-outline" onclick={exportToConsole}>Export to console</button>
+					<button class="btn-outline" onclick={resetEditor}>Reset tree</button>
 				</div>
+			</div>
+
+			<div class="output col-span-full">
+				<p class="output-label">Tree data (live):</p>
+				<pre class="te-json" data-testid="te-json">{editorJson}</pre>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- TE02 · Clipboard Between Trees -->
+<div class="card">
+	<h2>TE02 · Clipboard Between Trees</h2>
+	<p class="description">
+		The clipboard is shared by every tree on the page. Select nodes in the source
+		(<kbd>Ctrl/Cmd+click</kbd>, <kbd>Shift+click</kbd>), copy or cut them (buttons or
+		<kbd>Ctrl/Cmd+C / X</kbd>), focus a folder in the target and paste (<strong>Paste here</strong> or
+		<kbd>Ctrl/Cmd+V</kbd>). A cut pasted into the other tree <strong>moves</strong> the nodes &mdash;
+		the library removes them from the source; <kbd>Esc</kbd> or <strong>Cancel cut</strong> drops a
+		pending cut. Each tree's <code>nodeInputTransformationCallback</code> mints fresh ids. Dragging
+		between the two trees works too.
+	</p>
+
+	<div class="controls">
+		<span>Clipboard: <strong data-testid="cb-op">{clipOperation ?? 'empty'}</strong></span>
+		<span data-testid="cb-info">{clipOperation ? `(${clipCount} node(s))` : ''}</span>
+	</div>
+
+	<!-- Esc (cancel cut) and Ctrl+V change the clipboard from the keyboard → re-read it. -->
+	<div class="grid" style="--grid-min: 280px" onkeyup={refreshClipboard} role="presentation">
+		<div>
+			<div class="demo-label">Source</div>
+			<div class="tree-container tree-container-sm" data-testid="cb-source">
+				<Tree
+					bind:this={clipSource}
+					treeId="te-clip-source"
+					nodes={clipSourceData}
+					displayValueMember="name"
+					orderMember="sortOrder"
+					expandLevel={2}
+					clickBehavior="select"
+					selectionMode="multiple"
+					dragDropMode="both"
+					getAllowedDropPositionsCallback={folderPositions}
+					nodeInputTransformationCallback={clipFreshId}
+					onNodeCopy={onClipCopy}
+					onNodeCut={onClipCut}
+					onNodePaste={onClipPaste}
+					{...getTreeProps()}
+				>
+					{#snippet nodeTemplate(node: LTreeNode<FileNode>)}
+						<span>{node.data?.icon} {node.data?.name}</span>
+					{/snippet}
+				</Tree>
+			</div>
+			<div class="field-row mt-1">
+				<button onclick={() => clipSource.copyNodes()}>Copy</button>
+				<button class="secondary" onclick={() => clipSource.cutNodes()}>Cut</button>
+				<button class="btn-outline" onclick={cancelClipCut}>Cancel cut</button>
+			</div>
+		</div>
+		<div>
+			<div class="demo-label">Target</div>
+			<div class="tree-container tree-container-sm" data-testid="cb-target">
+				<Tree
+					bind:this={clipTarget}
+					bind:focusedNode={clipTargetFocused}
+					treeId="te-clip-target"
+					nodes={clipTargetData}
+					displayValueMember="name"
+					orderMember="sortOrder"
+					expandLevel={2}
+					clickBehavior="select"
+					selectionMode="multiple"
+					dragDropMode="both"
+					getAllowedDropPositionsCallback={folderPositions}
+					nodeInputTransformationCallback={clipFreshId}
+					onNodeCopy={onClipCopy}
+					onNodeCut={onClipCut}
+					onNodePaste={onClipPaste}
+					{...getTreeProps()}
+				>
+					{#snippet nodeTemplate(node: LTreeNode<FileNode>)}
+						<span>{node.data?.icon} {node.data?.name}</span>
+					{/snippet}
+				</Tree>
+			</div>
+			<div class="field-row mt-1">
+				<button onclick={pasteIntoTarget}>Paste here</button>
 			</div>
 		</div>
 	</div>
 
-	<div class="output">
-		<p class="output-label">Activity Log</p>
-		<LogPanel entries={activityLog} empty="No activity yet. Select a node and use the controls, or Ctrl/Cmd+C / X / V." />
+	<div class="output mt-1">
+		<p class="output-label">Clipboard activity:</p>
+		<LogPanel entries={clipLog} empty="Copy or cut in the source, then paste into the target." />
 	</div>
 </div>
 
-<!-- API Reference -->
+<!-- TE03 · Editor API -->
 <div class="card">
-	<h2>TE02 · Tree Editor API</h2>
-	<p class="description">Methods available for programmatic tree manipulation.</p>
-
-	<table>
-		<thead>
-			<tr>
-				<th>Method</th>
-				<th>Description</th>
-			</tr>
-		</thead>
-		<tbody>
-			<tr>
-				<td><code>addNode(parentPath, data, pathSegment?)</code></td>
-				<td>Add a new node under the specified parent</td>
-			</tr>
-			<tr>
-				<td><code>moveNode(sourcePath, targetPath, position)</code></td>
-				<td>Move a node to a new location ('before', 'after', 'child')</td>
-			</tr>
-			<tr>
-				<td><code>removeNode(path)</code></td>
-				<td>Remove a node (and optionally its descendants)</td>
-			</tr>
-			<tr>
-				<td><code>updateNode(path, dataUpdates)</code></td>
-				<td>Update data properties of a node in place</td>
-			</tr>
-			<tr>
-				<td><code>duplicateNode(node, parentPath, transformFn)</code></td>
-				<td>Deep-copy a node and its subtree under a new parent</td>
-			</tr>
-			<tr>
-				<td><code>getNodeByPath(path)</code></td>
-				<td>Get a node by its path</td>
-			</tr>
-			<tr>
-				<td><code>getChildren(parentPath)</code></td>
-				<td>Get direct children of a node</td>
-			</tr>
-			<tr>
-				<td><code>getSiblings(path)</code></td>
-				<td>Get siblings of a node (including itself)</td>
-			</tr>
-			<tr>
-				<td><code>refreshSiblings(parentPath)</code></td>
-				<td>Re-sort siblings using orderMember</td>
-			</tr>
-			<tr>
-				<td><code>refreshNode(path)</code></td>
-				<td>Force re-render of a single node</td>
-			</tr>
-			<tr>
-				<td><code>bind:expandedPaths</code></td>
-				<td>The expanded set (<code>Set&lt;string&gt;</code>) — read it to save, assign it to restore</td>
-			</tr>
-			<tr>
-				<td><code>bind:nodes</code></td>
-				<td>Input AND current state — after a mutation the bound array holds the tree's data</td>
-			</tr>
-		</tbody>
-	</table>
-
-	<div class="note">
-		<p class="note-title">orderMember Prop</p>
-		<p>
-			For proper before/after positioning, set the <code>orderMember</code> prop to specify
-			which field in your data contains the sort order value. The tree will automatically
-			calculate new order values when moving nodes.
-		</p>
-		<pre>{`<Tree
-  nodes={data}
-  orderMember="sortOrder"
-  ...
-/>`}</pre>
-	</div>
-
-	<h3 class="subsection">Clipboard API</h3>
+	<h2>TE03 · Editor API</h2>
 	<p class="description">
-		Controller methods (call via <code>beforeKeydownCallback</code>'s <code>controller</code> arg or
-		<code>bind:this</code>) backed by a module-level, cross-tree clipboard.
+		The mutation and clipboard methods used on this page &mdash; on the component
+		(<code>bind:this</code>) and on every callback's <code>ctx.controller</code>.
 	</p>
-	<table>
+
+	<table class="reference-table">
 		<thead>
 			<tr><th>Method</th><th>Description</th></tr>
 		</thead>
 		<tbody>
-			<tr>
-				<td><code>copyNodes(paths?)</code></td>
-				<td>Snapshot nodes onto the shared clipboard (defaults to the highlight set)</td>
-			</tr>
-			<tr>
-				<td><code>cutNodes(paths?)</code></td>
-				<td>Mark nodes for a move; they dim until pasted (tracked on <code>cutPaths</code>)</td>
-			</tr>
-			<tr>
-				<td><code>pasteNodes(targetPath, transform?, position?)</code></td>
-				<td>Insert clipboard content; returns <code>PasteResult</code> (<code>{`{ count, skipped }`}</code>)</td>
-			</tr>
-			<tr>
-				<td><code>cancelCut()</code></td>
-				<td>Clear a pending cut (also bound to <code>Esc</code>)</td>
-			</tr>
-			<tr>
-				<td><code>hasClipboardContent()</code> / <code>getClipboardOperation()</code></td>
-				<td>Query whether the clipboard has data, and whether it's a copy or cut</td>
-			</tr>
+			<tr><td><code>addNode(parentPath, data, pathSegment?)</code></td><td>Add a node under a parent (<code>''</code> = root). Returns <code>{`{ success, node, error? }`}</code>.</td></tr>
+			<tr><td><code>updateNode(path, dataUpdates)</code></td><td>Patch a node's data in place (e.g. rename).</td></tr>
+			<tr><td><code>removeNode(path)</code></td><td>Remove a node and its subtree.</td></tr>
+			<tr><td><code>removeNodes(paths)</code></td><td>Remove the given paths programmatically (no <code>beforeDeleteCallback</code>, no <code>onNodeDelete</code>). Returns <code>{`{ removed, failed }`}</code>.</td></tr>
+			<tr><td><code>deleteNodes(paths?)</code></td><td>The user's Delete command (the Delete key, the built-in <code>'delete'</code> menu item): the selection, else the focused node &rarr; <code>beforeDeleteCallback</code> &rarr; remove &rarr; <code>onNodeDelete</code>. Returns <code>{`{ removed, blocked }`}</code>.</td></tr>
+			<tr><td><code>moveNode(sourcePath, targetPath, position)</code> / <code>moveNodes(paths, targetPath, position)</code></td><td>Move one subtree / a batch. <code>position</code> is <code>'before' | 'after' | 'child'</code>.</td></tr>
+			<tr><td><code>duplicateNode(node, parentPath, transform)</code> / <code>duplicateNodes(paths, targetPath, position, transform?, sourceTree?)</code></td><td>Deep-copy one subtree / a batch (also from another tree); the transform returns the copy's data, or <code>null</code> to skip a node and its subtree.</td></tr>
+			<tr><td><code>addBranch(parentPath, data[])</code> / <code>replaceBranch(parentPath, data[])</code> / <code>removeBranch(path, {`{ shouldKeepParent? }`})</code></td><td>Batch-insert, replace or remove a parent's children.</td></tr>
+			<tr><td><code>copyNodes(paths?)</code> / <code>cutNodes(paths?)</code></td><td>Snapshot onto the shared cross-tree clipboard (default: the selection, else the focused node). A cut dims its nodes until pasted.</td></tr>
+			<tr><td><code>pasteNodes(targetPath, transform?, position?)</code></td><td>Insert the clipboard; returns a <code>PasteResult</code> (<code>{`{ success, count, skipped }`}</code>). A cut pasted into another tree removes the source nodes.</td></tr>
+			<tr><td><code>cancelCut()</code> / <code>hasClipboardContent()</code> / <code>getClipboardOperation()</code></td><td>Drop a pending cut (also <kbd>Esc</kbd>); query the clipboard.</td></tr>
+			<tr><td><code>getNodeByPath(path)</code> / <code>getChildren(parentPath)</code> / <code>getSiblings(path)</code></td><td>Read the structure (Move up / down uses <code>getSiblings</code>).</td></tr>
+			<tr><td><code>nodes</code> / <code>focusedNode</code> / <code>selectedPaths</code> / <code>expandedPaths</code></td><td>Current data (mutations included), focus, selection and expanded set &mdash; bindable; assign to replace.</td></tr>
 		</tbody>
 	</table>
 
-	<table class="mt-1">
+	<table class="reference-table mt-1">
 		<thead>
 			<tr><th>Prop / helper</th><th>Description</th></tr>
 		</thead>
 		<tbody>
-			<tr>
-				<td><code>nodeInputTransformationCallback(data, ctx) =&gt; T | null</code></td>
-				<td>Per-node paste derivation — fresh ids/values/names; return <code>null</code> to skip a node (skipping a root skips its subtree)</td>
-			</tr>
-			<tr>
-				<td><code>nodeOutputTransformationCallback(data, ctx) =&gt; T</code></td>
-				<td>Per-node clean at copy time — strip/redact fields before they hit the shared clipboard</td>
-			</tr>
-			<tr>
-				<td><code>beforePasteCallback(targetPath, op, entries)</code></td>
-				<td>Batch policy — redirect target/position or return <code>false</code> to block. Entries are <strong>readonly</strong></td>
-			</tr>
-			<tr>
-				<td><code>uniqueName(base, taken, suffix?)</code></td>
-				<td>Exported helper — collision-free name (default <code>"Name Copy N"</code>); use with names read off the roots' landing neighbours (<code>ctx.target.node.children</code> for a <code>'child'</code> paste, else <code>ctx.target.siblings</code>)</td>
-			</tr>
+			<tr><td><code>nodeOutputTransformationCallback(ctx) =&gt; data</code></td><td>A node <strong>leaving</strong> the tree (copy, cut, copy-drag): clean or redact <code>ctx.data</code> before it reaches the shared clipboard.</td></tr>
+			<tr><td><code>nodeInputTransformationCallback(ctx) =&gt; data | null</code></td><td>A copy <strong>landing</strong> (paste, copy-drop): fresh ids, values, names; <code>null</code> skips the node and its subtree.</td></tr>
+			<tr><td><code>beforePasteCallback(ctx) =&gt; {`{ targetPath?, position? }`} | false</code></td><td>Batch policy: redirect or block a paste. Its entries are read-only.</td></tr>
+			<tr><td><code>beforeDeleteCallback(ctx) =&gt; string[] | false</code></td><td>Narrow (return the paths to delete) or block the Delete command.</td></tr>
+			<tr><td><code>beforeKeydownCallback(ctx) =&gt; false | void</code></td><td>Runs before the built-in keys; <code>false</code> takes the key (here: <kbd>F2</kbd> = rename).</td></tr>
+			<tr><td><code>isKeyboardShortcutsEnabled</code></td><td>The built-in <kbd>Ctrl/Cmd+C / X / V</kbd>, <kbd>Delete</kbd> and <kbd>Esc</kbd> (default <code>true</code>).</td></tr>
+			<tr><td><code>uniqueName(base, taken, suffix?)</code></td><td>Exported helper: a collision-free <code>"Name Copy N"</code>.</td></tr>
 		</tbody>
 	</table>
 
 	<div class="note">
-		<p class="note-title">Two roles, two hooks</p>
+		<p class="note-title">orderMember + move positions</p>
 		<p>
-			<code>beforePasteCallback</code> is batch <strong>policy</strong> (redirect/block, readonly
-			entries); <code>nodeInputTransformationCallback</code> is per-node <strong>derivation</strong>
-			(ids, values, naming, skip). The clipboard snapshot is immutable — each paste runs on a
-			fresh working copy, so naming never compounds.
+			Set <code>orderMember="sortOrder"</code> so a before / after move keeps its place: the tree
+			writes order values between the neighbours. Without it (and with sorting on) the siblings
+			just re-sort.
 		</p>
 	</div>
-</div>
-
-<!-- Code Example -->
-<div class="card">
-	<h2>TE03 · Code Example</h2>
-	<p class="description">Example of handling tree editing operations.</p>
 
 	<div class="code-block" data-language="svelte">
 		<pre>{`<script lang="ts">
-  import { Tree } from '@keenmate/svelte-treeview';
-  import type { LTreeNode, DropPosition, DropOperation } from '@keenmate/svelte-treeview';
+  import { Tree, uniqueName, createMenuDivider } from '@keenmate/svelte-treeview';
 
-  interface MyNode {
-    id: number;
-    path: string;
-    name: string;
-    sortOrder: number;
-  }
+  let tree: Tree<MyNode>;
+  let nodes = $state.raw<MyNode[]>(data);          // bind:nodes = the current rows
+  let focused = $state<LTreeNode<MyNode> | null>(null);
+  let nextId = 1000;
 
-  let treeRef: Tree<MyNode>;
-  let selectedNode = $state<LTreeNode<MyNode> | null>(null);
-
-  // Add a new node
+  // Add a child under the focused node (or at root)
   function addChild() {
-    const result = treeRef.addNode(
-      selectedNode?.path || '',
-      { id: Date.now(), path: '', name: 'New Node', sortOrder: 100 }
-    );
-    if (result.success) {
-      console.log('Added:', result.node);
-    }
+    tree.addNode(focused?.path ?? '', { id: nextId++, path: '', name: 'New Node', sortOrder: 100 });
   }
 
-  // Move node before sibling
-  function moveUp() {
-    if (!selectedNode) return;
-    const siblings = treeRef.getSiblings(selectedNode.path);
-    const index = siblings.findIndex(s => s.path === selectedNode!.path);
-    if (index > 0) {
-      treeRef.moveNode(selectedNode.path, siblings[index - 1].path, 'before');
-    }
+  // Move among siblings
+  function moveUp(path: string) {
+    const siblings = tree.getSiblings(path);
+    const i = siblings.findIndex((s) => s.path === path);
+    if (i > 0) tree.moveNode(path, siblings[i - 1].path, 'before');
   }
 
-  // Remove selected node
-  function remove() {
-    if (!selectedNode) return;
-    treeRef.removeNode(selectedNode.path);
-    selectedNode = null;
+  // A copy landing: a fresh id + "Name Copy N" where the name is taken
+  function freshCopy({ data, ...ctx }) {
+    const landing = ctx.position === 'child' && ctx.target?.node
+      ? Object.values(ctx.target.node.children)
+      : (ctx.target?.siblings ?? []);
+    const taken = landing.map((s) => s.data?.name ?? '');
+    return { ...data, id: nextId++, name: ctx.isRoot ? uniqueName(data.name, taken) : data.name };
   }
 
-  // Handle drag-drop
-  // dragDropMode: 'none' | 'self' | 'cross' | 'both'
-  //   none  — disabled (default)
-  //   self  — reorder within same tree only
-  //   cross — between different trees only
-  //   both  — same-tree and cross-tree
-  function handleDrop({ source, target, position }: NodeDropContext<MyNode>) {
-    const draggedNode = source.node, dropNode = target?.node ?? null;
-    if (dropNode) {
-      treeRef.moveNode(draggedNode.path, dropNode.path, position);
-    }
-  }
+  // Right-click menu: own items + the built-in clipboard / delete actions
+  const menu = ({ node }) => [
+    { id: 'rename', icon: '✏️', text: 'Rename…', onClick: () => rename(node.path) },
+    createMenuDivider(),
+    'copy', 'cut', 'paste',
+    createMenuDivider(),
+    'delete'
+  ];
 <\/script>
 
 <Tree
-  bind:this={treeRef}
-  nodes={data}
+  bind:this={tree}
+  bind:nodes
+  bind:focusedNode={focused}
+  displayValueMember="name"
   orderMember="sortOrder"
+  selectionMode="multiple"
   dragDropMode="both"
-  onNodeDrop={handleDrop}
-  bind:focusedNode={selectedNode}
->
-  {#snippet nodeTemplate(node: any)}
-    <span>{node.data?.name}</span>
-  {/snippet}
-</Tree>`}</pre>
+  nodeOutputTransformationCallback={({ data }) => ({ ...data, secret: undefined })}
+  nodeInputTransformationCallback={freshCopy}
+  beforeDeleteCallback={({ nodes }) => nodes.filter((n) => !Object.keys(n.children).length).map((n) => n.path)}
+  getContextMenuItemsCallback={menu}
+/>`}</pre>
 	</div>
 </div>
 
-<!-- Multi-select + Clipboard -->
+<!-- TE04 · Business Scenarios -->
 <div class="card">
-	<h2>TE04 · Multi-select &amp; Clipboard (Ctrl/Cmd + C / X / V)</h2>
+	<h2>TE04 · Business Scenarios</h2>
 	<p class="description">
-		The controller implements the clipboard operations and a shared cross-tree
-		clipboard; the key bindings are left to you via <code>beforeKeydownCallback</code>.
-		Per-node paste derivation (fresh ids, values, "Copy N" naming, per-entry skip)
-		lives in <code>nodeInputTransformationCallback</code>; <code>beforePasteCallback</code>
-		is policy only (redirect/block) and gets <strong>readonly</strong> entries.
-		Enable multi-select with <code>selectionMode="multiple"</code>.
+		Five ways to persist a tree to a (mock) database. Drag from the shared source tree into the
+		scenario's target tree &mdash; a node from the other tree arrives as a <strong>copy</strong>
+		(<code>beforeDropCallback</code> forces it), which the library places itself; drags inside
+		the target are moves. Every DB call waits 50&ndash;450 ms.
 	</p>
 
-	<div class="code-block" data-language="ts">
-		<pre>{`import { uniqueName } from '@keenmate/svelte-treeview';
-import type { TreeController, NodeTransformContext } from '@keenmate/svelte-treeview';
-
-let focusedNode = $state<LTreeNode<MyNode> | null>(null);
-let selectedPaths = $state<Set<string>>(new Set());
-let cutPaths = $state<Set<string>>(new Set());
-let nextId = 1000;
-
-// Copy/cut act on the highlight set when present, else the focused node.
-function clipboardPaths(controller: TreeController<MyNode>) {
-  if (controller.selectedPaths.size > 0) return [...controller.selectedPaths];
-  return focusedNode ? [focusedNode.path] : [];
-}
-
-// THE place for all paste-time data derivation — pure, per node, called by the
-// library with LIVE references. target mirrors source: { path, node, parent, siblings }.
-// Return new data (fresh id/value/name) or null to SKIP this node.
-function pasteTransform({ data, ...ctx }: NodeTransformCallbackContext<MyNode>): MyNode | null {
-  const landing = ctx.position === 'child' && ctx.target?.node
-    ? Object.values(ctx.target.node.children)
-    : ctx.target?.siblings ?? [];
-  const taken = landing.map(s => s.data?.name ?? '');
-  return {
-    ...data,
-    id: nextId++,
-    path: '',                                            // assigned by addNode
-    name: ctx.isRoot ? uniqueName(data.name, taken) : data.name
-  };
-}
-
-// beforePaste = policy only. Pasting onto the copied node itself (Ctrl+C then
-// Ctrl+V, no move) → redirect into its parent so the copy lands as a sibling.
-function beforePaste(ctx) {
-  if (ctx.operation !== 'copy') return;
-  if (ctx.target.path && ctx.entries.some(e => e.sourcePath === ctx.target.path))
-    return { targetPath: ctx.target.node?.parentPath ?? '' };
-}
-
-function handleKeydown({ event, controller }) {
-  const mod = event.ctrlKey || event.metaKey;  // Ctrl on Win/Linux, Cmd on macOS
-  const key = event.key.toLowerCase();
-
-  if (mod && key === 'c') {
-    controller.copyNodes(clipboardPaths(controller));
-    cutPaths = new Set();                         // copy supersedes a pending cut
-    return false;
-  }
-  if (mod && key === 'x') {
-    controller.cutNodes(clipboardPaths(controller));
-    cutPaths = new Set(controller.cutPaths);      // mirror dim set for the template
-    return false;
-  }
-  if (mod && key === 'v') {
-    if (!controller.hasClipboardContent()) return false;
-    controller.pasteNodes(focusedNode?.path ?? '');  // transform comes from the prop
-    cutPaths = new Set();
-    return false;
-  }
-  if (event.key === 'Escape' && cutPaths.size > 0) {
-    controller.cancelCut();
-    cutPaths = new Set();
-    return false;
-  }
-  return;  // let the tree handle everything else
-}`}</pre>
-	</div>
-
-	<div class="note">
-		<p class="note-title">Two roles, two hooks</p>
-		<p>
-			<code>beforePasteCallback</code> is <strong>batch policy</strong> — redirect
-			target/position or block; it sees <strong>readonly</strong> entries and never
-			mutates data. <code>nodeInputTransformationCallback(data, ctx) =&gt; T | null</code>
-			is <strong>per-node derivation</strong> — ids, values, <code>"Copy N"</code> naming,
-			and per-entry skip (return <code>null</code>). The clipboard snapshot is immutable; each
-			paste runs on a fresh working copy, and <code>nodeOutputTransformationCallback</code> can
-			clean data before it ever lands on the shared clipboard.
-		</p>
-	</div>
-</div>
-
-<!-- Business Scenarios -->
-<div class="card">
-	<h2>TE05 · Business Scenarios</h2>
-	<p class="description">
-		Real-world tree-manipulation workflows with (mock) database integration. Switch tabs to
-		compare five persistence strategies — each drags from the shared source tree into a target
-		tree and logs the DB round-trip.
-	</p>
-	<div class="tabs">
-		{#each ['A', 'B', 'C', 'D', 'E'] as tab}
+	<div class="field-row" role="tablist">
+		{#each scenarios as sc (sc.key)}
 			<button
-				class="tab"
-				class:active={activeTab === tab}
-				onclick={() => (activeTab = tab as Scenario)}
+				role="tab"
+				aria-selected={activeTab === sc.key}
+				class={activeTab === sc.key ? '' : 'secondary'}
+				data-testid="sc-tab-{sc.key}"
+				onclick={() => (activeTab = sc.key)}>Scenario {sc.key}</button
 			>
-				Scenario {tab}
-			</button>
 		{/each}
 	</div>
 
-	<div class="demo-area">
-		<h3>{scenarioDescriptions[activeTab].title}</h3>
-		<p>{scenarioDescriptions[activeTab].description}</p>
-		<p>Key feature: <code>{scenarioDescriptions[activeTab].keyFeature}</code></p>
+	<div class="demo-area mt-1">
+		<h3>{SCENARIOS[activeTab].title}</h3>
+		<p>{SCENARIOS[activeTab].description}</p>
+		<p>Key feature: <code>{SCENARIOS[activeTab].keyFeature}</code></p>
 	</div>
-</div>
 
-<!-- Trees Side by Side -->
-<div class="card">
-	<div class="trees-side-by-side">
-		<!-- Source Tree (shared) -->
+	<div class="grid mt-1" style="--grid-min: 280px">
 		<div>
-			<h3>Source Tree (drag from here)</h3>
-			<div class="tree-container">
+			<div class="demo-label">Source (drag from here)</div>
+			<div class="tree-container" data-testid="sc-source">
 				<Tree
-					treeId="source-tree"
-					nodes={sourceData}
-					idMember="id"
-					pathMember="path"
+					treeId="te-sc-source"
+					nodes={scenarioSourceData}
+					displayValueMember="name"
 					orderMember="sortOrder"
-					sortCallback={sortByOrder}
-					isSorted={true}
-					expandLevel={3}
+					expandLevel={2}
 					dragDropMode="cross"
-					getIsDraggableCallback={() => true}
-					getIsDropAllowedCallback={() => true}
+					beforeDropCallback={rejectDrop}
 					{...getTreeProps()}
 				>
-					{#snippet nodeTemplate(node: any)}
-						<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
+					{#snippet nodeTemplate(node: LTreeNode<ScenarioNode>)}
+						<span><small class="te-id">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
 					{/snippet}
 				</Tree>
 			</div>
 		</div>
 
-		<!-- Target Tree (per scenario) -->
 		<div>
-			<h3>
-				Target Tree
-				{#if activeTab === 'E' && unsavedCountE > 0}
-					<span class="unsaved-badge">{unsavedCountE} unsaved</span>
-				{/if}
-			</h3>
-			<div class="tree-container">
-				{#if activeTab === 'A'}
-					<Tree
-						bind:this={treeRefA}
-						bind:expandedPaths={expandedA}
-						treeId="tree-a"
-						nodes={targetDataA}
-						idMember="id"
-						pathMember="path"
-						orderMember="sortOrder"
-						sortCallback={sortByOrder}
-						expandLevel={3}
-						dragDropMode="cross"
-						getIsDraggableCallback={() => true}
-						getIsDropAllowedCallback={() => true}
-						onNodeDrop={handleDropA}
-						isLoading={isLoadingA}
-						{...getTreeProps()}
-					>
-						{#snippet nodeTemplate(node: any)}
-							<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
-						{/snippet}
-					</Tree>
-				{:else if activeTab === 'B'}
-					<Tree
-						bind:this={treeRefB}
-						treeId="tree-b"
-						nodes={targetDataB}
-						idMember="id"
-						pathMember="path"
-						orderMember="sortOrder"
-						sortCallback={sortByOrder}
-						expandLevel={3}
-						dragDropMode="cross"
-						getIsDraggableCallback={() => true}
-						getIsDropAllowedCallback={() => true}
-						onNodeDrop={handleDropB}
-						isLoading={isLoadingB}
-						{...getTreeProps()}
-					>
-						{#snippet nodeTemplate(node: any)}
-							<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
-						{/snippet}
-					</Tree>
-				{:else if activeTab === 'C'}
-					<Tree
-						bind:this={treeRefC}
-						treeId="tree-c"
-						nodes={targetDataC}
-						idMember="id"
-						pathMember="path"
-						orderMember="sortOrder"
-						sortCallback={sortByOrder}
-						expandLevel={3}
-						dragDropMode="cross"
-						getIsDraggableCallback={() => true}
-						getIsDropAllowedCallback={() => true}
-						onNodeDrop={handleDropC}
-						onNodeClick={onNodeClickC}
-						focusedNode={selectedNodeC}
-						isLoading={isLoadingC}
-						{...getTreeProps()}
-					>
-						{#snippet nodeTemplate(node: any)}
-							<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
-						{/snippet}
-					</Tree>
-				{:else if activeTab === 'D'}
-					<Tree
-						bind:this={treeRefD}
-						treeId="tree-d"
-						nodes={targetDataD}
-						idMember="id"
-						pathMember="path"
-						orderMember="sortOrder"
-						sortCallback={sortByOrder}
-						expandLevel={3}
-						dragDropMode="cross"
-						getIsDraggableCallback={() => true}
-						getIsDropAllowedCallback={() => true}
-						onNodeDrop={handleDropD}
-						isLoading={isLoadingD}
-						{...getTreeProps()}
-					>
-						{#snippet nodeTemplate(node: any)}
-							<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
-						{/snippet}
-						{#snippet noData()}
-							<div class="drop-placeholder-content">
-								<p class="placeholder-icon">📂</p>
-								<p>Empty tree — drag items here or click "Add Root Node"</p>
-							</div>
-						{/snippet}
-						{#snippet dropPlaceholder()}
-							<div class="drop-placeholder-content">
-								<p class="placeholder-icon">📥</p>
-								<p>Drag items here or click "Add Root Node"</p>
-							</div>
-						{/snippet}
-					</Tree>
-				{:else if activeTab === 'E'}
-					<Tree
-						bind:this={treeRefE}
-						treeId="tree-e"
-						bind:nodes={targetDataE}
-						idMember="id"
-						pathMember="path"
-						orderMember="sortOrder"
-						sortCallback={sortByOrder}
-						expandLevel={3}
-						dragDropMode="cross"
-						getIsDraggableCallback={() => true}
-						getIsDropAllowedCallback={() => true}
-						onNodeDrop={handleDropE}
-						isLoading={isLoadingE}
-						{...getTreeProps()}
-					>
-						{#snippet nodeTemplate(node: any)}
-							<span><small class="muted mono">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
-						{/snippet}
-						{#snippet noData()}
-							<div class="drop-placeholder-content">
-								<p class="placeholder-icon">📂</p>
-								<p>Empty tree — drag items here or add nodes</p>
-							</div>
-						{/snippet}
-						{#snippet dropPlaceholder()}
-							<div class="drop-placeholder-content">
-								<p class="placeholder-icon">📥</p>
-								<p>Build your tree structure, then "Save All"</p>
-							</div>
-						{/snippet}
-					</Tree>
+			<div class="demo-label">
+				Target &mdash; Scenario {activeTab}
+				{#if activeTab === 'E' && active.unsaved > 0}
+					<span class="pill pill--warn" data-testid="sc-unsaved">{active.unsaved} unsaved</span>
 				{/if}
 			</div>
+			{#each scenarios as sc (sc.key)}
+				<div class="tree-container" hidden={activeTab !== sc.key} data-testid="sc-target-{sc.key}">
+					<Tree
+						bind:this={sc.tree}
+						bind:nodes={sc.nodes}
+						bind:expandedPaths={sc.expanded}
+						bind:focusedNode={sc.focused}
+						treeId="te-sc-{sc.key}"
+						displayValueMember="name"
+						orderMember="sortOrder"
+						expandLevel={2}
+						clickBehavior="select"
+						dragDropMode="both"
+						isLoading={sc.isLoading}
+						isEmptyDropPlaceholderShown={sc.key === 'D' || sc.key === 'E'}
+						getAllowedDropPositionsCallback={folderPositions}
+						beforeDropCallback={copyFromOtherTree(`te-sc-${sc.key}`)}
+						nodeInputTransformationCallback={scenarioTransform(sc)}
+						onNodeDrop={(ctx) => onScenarioDrop(sc, ctx)}
+						{...getTreeProps()}
+					>
+						{#snippet nodeTemplate(node: LTreeNode<ScenarioNode>)}
+							<span><small class="te-id">[{node.data?.id}]</small> {node.data?.icon} {node.data?.name}</span>
+						{/snippet}
+						{#snippet dropPlaceholder()}
+							<div class="te-empty">
+								<p class="te-empty__icon">📥</p>
+								<p>{sc.key === 'E' ? 'Build the structure here, then "Save All"' : 'Drag items here or click "Add root node"'}</p>
+							</div>
+						{/snippet}
+					</Tree>
+				</div>
+			{/each}
 		</div>
 	</div>
 
-	<!-- Scenario-specific Controls -->
-	<div class="controls form-actions">
+	<div class="field-row mt-1">
 		{#if activeTab === 'A'}
-			<button onclick={reloadFromDbA}>Reload from DB</button>
-			<button class="secondary" onclick={resetA}>Reset</button>
+			<button onclick={() => reloadA(active)}>Reload from DB</button>
+			<button class="secondary" onclick={() => active.reset()}>Reset</button>
 		{:else if activeTab === 'B'}
-			<button class="secondary" onclick={resetB}>Reset</button>
-			<span class="muted">Same-tree moves are auto-handled by the library</span>
+			<button class="secondary" onclick={() => active.reset()}>Reset</button>
+			<span class="muted">The library places every drop; only the change is saved.</span>
 		{:else if activeTab === 'C'}
-			<button onclick={handleAddC}>Add Child</button>
-			<input class="w-md" type="text" bind:value={editNameC} placeholder="New name..." />
-			<button onclick={handleUpdateC} disabled={!selectedNodeC}>Update Name</button>
-			<button class="btn-danger" onclick={handleDeleteC} disabled={!selectedNodeC}>Delete</button>
-			<button class="secondary" onclick={resetC}>Reset</button>
+			<button onclick={() => scenarioAdd(active, folderOf(active.focused), `New Item ${active.nextId}`, '📄')}>Add child</button>
+			<button class="secondary" onclick={() => scenarioRename(active)}>Rename&hellip;</button>
+			<button class="btn-danger" onclick={() => scenarioDelete(active)}>Delete</button>
+			<button class="secondary" onclick={() => active.reset()}>Reset</button>
 		{:else if activeTab === 'D'}
-			<button onclick={addRootNodeD}>Add Root Node</button>
-			<button class="secondary" onclick={clearD}>Clear All</button>
-		{:else if activeTab === 'E'}
-			<button onclick={addRootNodeE}>Add Node</button>
-			<button onclick={saveAllE} disabled={unsavedCountE === 0}>
-				Save All ({unsavedCountE} unsaved)
-			</button>
-			<button class="secondary" onclick={clearE}>Clear All</button>
+			<button onclick={() => scenarioAdd(active, '', `Root ${active.nextId}`, '📁')}>Add root node</button>
+			<button class="secondary" onclick={() => active.reset()}>Clear all</button>
+		{:else}
+			<button onclick={() => scenarioAdd(active, '', `Item ${active.nextId}`, '📄')}>Add node</button>
+			<button onclick={() => saveAllE(active)} disabled={active.unsaved === 0}>Save all ({active.unsaved} unsaved)</button>
+			<button class="secondary" onclick={() => active.reset()}>Clear all</button>
 		{/if}
 	</div>
-</div>
 
-<!-- Activity Log -->
-<div class="card">
-	<h3>Activity Log</h3>
-	<LogPanel entries={getCurrentLog()} empty="No activity yet. Try dragging nodes or using the controls above." />
-</div>
+	<div class="output mt-1">
+		<p class="output-label">Activity log &mdash; Scenario {activeTab}:</p>
+		<LogPanel entries={active.log} empty="No activity yet. Drag from the source or use the buttons." />
+	</div>
 
-<!-- Mock Database -->
-<div class="card">
-	<details>
-		<summary>Mock Database ({getCurrentDb().length} records)</summary>
+	<details class="mt-1">
+		<summary>Mock database ({active.db.length} records)</summary>
 		<div class="output">
-			<pre>{JSON.stringify(getCurrentDb(), null, 2)}</pre>
+			<pre data-testid="sc-db">{JSON.stringify(active.db, null, 2)}</pre>
 		</div>
 	</details>
-</div>
 
-<!-- Code Example -->
-<div class="card">
-	<h3>Code Example — Scenario {activeTab}</h3>
-	<div class="code-block" data-language="ts">
-		{#if activeTab === 'A'}
-			<pre>{`// Scenario A: Full Redraw with State Preservation
-async function handleDrop({ source, target, position }) {
-  const draggedNode = source.node, dropNode = target?.node ?? null;
-  // 1. Save expanded state BEFORE changes
-  const saved = new Set(expandedPaths); // bind:expandedPaths={expandedPaths}
-
-  // 2. Save to database
-  await saveToDatabase(draggedNode);
-
-  // 3. Reload FULL tree from database
-  targetData = await loadFromDatabase();
-
-  // 4. Restore expanded state
+	<h3 class="mt-1">Code &mdash; Scenario {activeTab}</h3>
+	{#if activeTab === 'A'}
+		<div class="code-block" data-language="ts">
+			<pre>{`// Scenario A: save, then reload the whole tree — keeping the expanded state
+async function onNodeDrop() {
+  const saved = new Set(expandedPaths);           // bind:expandedPaths
+  await saveToDatabase(nodes);                    // bind:nodes = the current rows
+  nodes = await loadFromDatabase();               // full redraw
   await tick();
-  expandedPaths = saved;
+  expandedPaths = saved;                          // restore
 }`}</pre>
-		{:else if activeTab === 'B'}
-			<pre>{`// Scenario B: Partial Redraw (Recommended)
-async function handleDrop({ source, target, position }) {
-  const draggedNode = source.node, dropNode = target?.node ?? null;
-  // Same-tree moves are AUTO-HANDLED by the library!
-  // Library calls moveNode() internally - no rebuild needed.
+		</div>
+	{:else if activeTab === 'B'}
+		<div class="code-block" data-language="ts">
+			<pre>{`// Scenario B: the library placed the drop — save just that
+const beforeDropCallback = ({ dragged }) =>                // from another tree → copy
+  dragged[0]?.node?.treeId === 'my-tree' ? undefined : { operation: 'copy' };
 
-  // Just save to DB for persistence
-  await saveToDatabase({
-    action: 'move',
-    from: draggedNode.path,
-    to: dropNode.path,
-    position
-  });
+const nodeInputTransformationCallback = ({ data }) => ({ ...data, id: nextId++ });
 
-  // Tree is already updated - no reload needed!
+async function onNodeDrop({ dropped, operation }) {
+  await saveToDatabase(dropped.map((ref) => ref.node.data));   // no reload
 }`}</pre>
-		{:else if activeTab === 'C'}
-			<pre>{`// Scenario C: Individual CRUD Operations
-async function handleAdd() {
-  const result = treeRef.addNode(parentPath, newData);
-  if (result.success) {
-    await saveToDatabase(result.node.data);
-  }
-}
+		</div>
+	{:else if activeTab === 'C'}
+		<div class="code-block" data-language="ts">
+			<pre>{`// Scenario C: each operation saved on its own
+const result = tree.addNode(parentPath, newData);
+if (result.success) await insertRow(result.node.data);
 
-async function handleUpdate() {
-  const result = treeRef.updateNode(path, { name: newName });
-  if (result.success) {
-    await saveToDatabase(result.node.data);
-  }
-}
+if (tree.updateNode(path, { name }).success) await updateRow(id, { name });
 
-async function handleDelete() {
-  const result = treeRef.removeNode(path);
-  if (result.success) {
-    await deleteFromDatabase(path);
-  }
-}`}</pre>
-		{:else if activeTab === 'D'}
-			<pre>{`// Scenario D: Empty Tree + One by One
-// Use dropPlaceholder for empty state
-<Tree onNodeDrop={handleDrop}>
+if (tree.removeNode(path).success) await deleteRow(id);
+
+// A drop copies only the dragged node: null skips its children
+const nodeInputTransformationCallback = ({ data, isRoot }) =>
+  isRoot ? { ...data, id: nextId++ } : null;`}</pre>
+		</div>
+	{:else if activeTab === 'D'}
+		<div class="code-block" data-language="svelte">
+			<pre>{`<!-- Scenario D: start empty, save each node as it lands -->
+<Tree
+  bind:nodes
+  isEmptyDropPlaceholderShown
+  treeId="my-tree"
+  beforeDropCallback={({ dragged }) => dragged[0]?.node?.treeId === 'my-tree' ? undefined : { operation: 'copy' }}
+  nodeInputTransformationCallback={({ data, isRoot }) => isRoot ? { ...data, id: nextId++ } : null}
+  onNodeDrop={({ dropped }) => insertRows(dropped.map((ref) => ref.node.data))}
+>
   {#snippet dropPlaceholder()}
-    <div>Drop items here to start building</div>
+    <div>Drag items here or click "Add root node"</div>
   {/snippet}
-</Tree>
-
-async function handleDrop({ source, target, position }) {
-  const draggedNode = source.node, dropNode = target?.node ?? null;
-  const newNode = { ...draggedNode.data, id: nextId++ };
-  const result = treeRef.addNode(dropNode?.path || '', newNode);
-
-  if (result.success) {
-    // Save immediately
-    await saveToDatabase(result.node.data);
-  }
-}`}</pre>
-		{:else if activeTab === 'E'}
-			<pre>{`// Scenario E: Batch Create Then Save
-function handleDrop({ source, target, position }) {
-  const draggedNode = source.node, dropNode = target?.node ?? null;
-  // Add to tree WITHOUT saving
-  treeRef.duplicateNode(
-    draggedNode,
-    dropNode?.path || '',
-    (data) => ({ ...data, id: nextId++ })
-  );
-  unsavedCount++;
+</Tree>`}</pre>
+		</div>
+	{:else}
+		<div class="code-block" data-language="ts">
+			<pre>{`// Scenario E: build without saving, then one batch
+function onNodeDrop({ dropped }) {
+  unsaved += dropped.length;                      // nothing saved yet
 }
 
 async function saveAll() {
-  // bind:nodes={data} holds the tree's current data (mutations included)
-  const allData = $state.snapshot(data);
-
-  // Batch save to database
-  await saveBatchToDatabase(allData);
+  await saveBatchToDatabase($state.snapshot(nodes));   // bind:nodes = the current rows
+  unsaved = 0;
 }`}</pre>
-		{/if}
-	</div>
+		</div>
+	{/if}
 </div>
 
 <style>
-	/* TE01 — tree beside a 300px controls column. minmax(0, 1fr) lets the tree column
-	   shrink below its rows' min-content (otherwise the tree widens the page on a phone). */
-	.editor-layout {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 300px;
-		gap: 1.5rem;
-	}
-
-	@media (max-width: 768px) {
-		.editor-layout {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	.controls-section {
-		display: grid;
-		gap: 1rem;
-		align-content: start;
-	}
-
 	/* TE01 node row: name + muted type + (copy-redacted) secret token. */
-	.selected-node {
-		font-weight: 600;
-		color: var(--kmwc-accent-color);
-	}
-
-	.cut-dimmed {
-		opacity: 0.45;
-		font-style: italic;
-	}
-
-	.node-type {
+	.te-node__type {
 		margin-left: 0.35rem;
 		font-size: 0.7rem;
 		color: var(--kmwc-text-color-3);
 	}
 
-	.node-secret {
+	.te-node__secret {
 		margin-left: 0.35rem;
 		padding: 0 0.3rem;
 		border-radius: var(--kmwc-radius-sm);
@@ -1931,14 +1138,25 @@ async function saveAll() {
 		background: color-mix(in srgb, var(--kmwc-warning-color) 14%, transparent);
 	}
 
-	/* TE05 — the library's empty-tree / drop-placeholder snippets (scenarios D + E). */
-	.drop-placeholder-content {
+	/* TE04 rows: the DB id in front of the label. */
+	.te-id {
+		color: var(--kmwc-text-color-3);
+		font-family: var(--kmwc-mono-font-family);
+	}
+
+	.te-json {
+		max-height: 320px;
+		overflow: auto;
+	}
+
+	/* TE04 — the empty-tree drop placeholder of scenarios D + E. */
+	.te-empty {
 		padding: 2rem;
 		text-align: center;
 		color: var(--kmwc-accent-color);
 	}
 
-	.placeholder-icon {
+	.te-empty__icon {
 		margin: 0;
 		font-size: 2rem;
 	}

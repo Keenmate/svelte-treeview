@@ -707,6 +707,14 @@
 	let xcDropped = $state('');
 	let xcDestChildren = $state('');
 	let xcSrcChildren = $state('');
+	// OUTPUT transform on the SOURCE (toggle): a copy-drop runs it before the input transform,
+	// same- and cross-tree (= web-treeview).
+	let xcIsRedacting = $state(false);
+	const xcRedact = ({ data: d }: { data: XcItem }) => ({ ...d, name: `${d.name} (out)` });
+	let xcSrcDropped = $state('');
+	function onXcSrcDrop({ dropped }: NodeDropContext<XcItem>) {
+		xcSrcDropped = (dropped ?? []).map((r) => r.node?.data?.name ?? '').join(',');
+	}
 
 	// PRUNE the locked file out of the dragged set (leaves it behind on the source).
 	function xcPrune(ctx: DragStartContext<XcItem>): string[] {
@@ -745,6 +753,7 @@
 		xcDropped = '';
 		xcDestChildren = '';
 		xcSrcChildren = '';
+		xcSrcDropped = '';
 	}
 </script>
 
@@ -1260,6 +1269,8 @@
 			<span>dropped: <b data-testid="xc-dropped">{xcDropped}</b></span>
 			<span>dest.copy.children: <b data-testid="xc-dest-children">{xcDestChildren}</b></span>
 			<span>src.children: <b data-testid="xc-src-children">{xcSrcChildren}</b></span>
+			<span>src.dropped: <b data-testid="xc-src-dropped">{xcSrcDropped}</b></span>
+			<label><input type="checkbox" data-testid="xc-redact" bind:checked={xcIsRedacting} /> source output transform</label>
 		</div>
 		<div class="two-trees">
 			<div class="tree-box" data-testid="xc-src-box">
@@ -1274,9 +1285,13 @@
 					isSorted={true}
 					expandLevel={10}
 					dragDropMode="both"
+					isCopyAllowed={true}
 					getIsDraggableCallback={() => true}
 					getIsDropAllowedCallback={() => true}
 					beforeDragStartCallback={xcPrune}
+					nodeOutputTransformationCallback={xcIsRedacting ? xcRedact : undefined}
+					nodeInputTransformationCallback={xcMint}
+					onNodeDrop={onXcSrcDrop}
 				>
 					{#snippet nodeTemplate(node: LTreeNode<XcItem>)}
 						<span data-testid="xc-src-node-{node.path}">{node.data?.name}</span>
