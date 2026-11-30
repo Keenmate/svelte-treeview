@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Removed — unused drag-over / drop-validity classes (2026-11-30, both libraries)
+
+- `.stv__node-content--drag-over`, `--drop-valid` and `--drop-invalid` were styled but never applied by the tree, so they did nothing. Removed with the variables only they read: `--stv-drag-over-border`, `--stv-drop-valid-border-color`, `--stv-drop-invalid-bg`, `--stv-drop-invalid-border-color`. The drop-target look is `dragOverNodeClass` (`--dragover-highlight` / `--dragover-glow`) and the glow / floating drop zones; `--stv-drop-valid-bg` stays (`--stv-drag-over-bg` falls back to it).
+
 ### Fixed — the `nodeTitleOverflow: 'info'` button grew its row under a page-wide button style (2026-11-29)
 
 - The ⓘ is a light-DOM `<button>`, so a page or design-system rule like `button { min-height: … }` (the examples kit's control height) made it 36px tall and those rows taller than the rest. `.stv__node-info` now resets `min-width` / `min-height`. web-treeview's button lives in its shadow root and was never affected.

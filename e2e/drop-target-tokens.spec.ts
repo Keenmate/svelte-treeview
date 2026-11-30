@@ -2,8 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Drop-target colours follow the page-wide `--base-drop-target-*` tokens
- * (@keenmate/base-css-variables 2.0.0-rc06): the row accepting the drop, the drag-over
- * row and the empty-tree drop placeholder; a refused drop keeps the danger tint.
+ * (@keenmate/base-css-variables 2.0.0-rc06): the row accepting the drop and the
+ * empty-tree drop placeholder.
  * Probes carry the real classes inside the tree's container (pure CSS chain check;
  * web-treeview has the same spec).
  */
@@ -37,12 +37,6 @@ test('the row accepting the drop reads --base-drop-target-bg-active / -border-co
 	await expect(p).toHaveCSS('border-top-color', BORDER);
 });
 
-test('a drag-over row reads --base-drop-target-bg / -border-color', async ({ page }) => {
-	const p = await probe(page, 'stv__node-content stv__node-content--drag-over');
-	await expect(p).toHaveCSS('background-color', BG);
-	await expect(p).toHaveCSS('border-top-color', BORDER);
-});
-
 test('the empty-tree drop placeholder: idle = --base-drop-target-bg, engaged = -bg-active', async ({ page }) => {
 	const idle = await probe(page, 'stv__drop-placeholder');
 	await expect(idle).toHaveCSS('background-color', BG);
@@ -50,11 +44,4 @@ test('the empty-tree drop placeholder: idle = --base-drop-target-bg, engaged = -
 	const engaged = await probe(page, 'stv__drop-placeholder stv__drop-placeholder--active');
 	await expect(engaged).toHaveCSS('background-color', BG_ACTIVE);
 	await expect(engaged).toHaveCSS('border-top-color', BORDER);
-});
-
-test('a refused drop keeps the danger tint (not the drop-target tokens)', async ({ page }) => {
-	const p = await probe(page, 'stv__node-content stv__node-content--drop-invalid');
-	await expect(p).not.toHaveCSS('background-color', BG);
-	await expect(p).not.toHaveCSS('background-color', BG_ACTIVE);
-	await expect(p).not.toHaveCSS('border-top-color', BORDER);
 });

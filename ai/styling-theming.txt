@@ -246,7 +246,6 @@ States (modifiers on .stv__node-content):
 - .stv__node-content--selected - Selected node (UI multi-select)
 - .stv__node-content--multi-selected - Part of a multi-selection
 - .stv__node-content--draggable - Draggable node
-- .stv__node-content--drag-over - Drop target during drag
 
 Drop zones:
 - .stv__drop-zones - Drop zone container

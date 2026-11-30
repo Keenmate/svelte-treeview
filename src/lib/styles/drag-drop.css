@@ -122,35 +122,6 @@
 	box-shadow: var(--stv-drag-over-box-shadow) !important;
 }
 
-/* Drag-over and drop validity states applied to .stv__node-content */
-.stv__node-content.stv__node-content--drag-over {
-	background-color: var(--stv-drag-over-bg) !important;
-	border: var(--stv-drag-over-border);
-	border-radius: var(--stv-border-radius-sm);
-}
-
-.stv__node-content.stv__node-content--drag-over::before {
-	content: '';
-	position: absolute;
-	top: -2px;
-	left: -2px;
-	right: -2px;
-	bottom: -2px;
-	background: linear-gradient(45deg, transparent, color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 5%, transparent));
-	pointer-events: none;
-	border-radius: var(--stv-border-radius-sm);
-}
-
-.stv__node-content.stv__node-content--drop-valid {
-	border-color: var(--stv-drop-valid-border-color) !important;
-	background-color: var(--stv-drop-valid-bg) !important;
-}
-
-.stv__node-content.stv__node-content--drop-invalid {
-	border-color: var(--stv-drop-invalid-border-color) !important;
-	background-color: var(--stv-drop-invalid-bg) !important;
-}
-
 /* =============================================================================
    GLOW MODE — border-glow drop indicators with positional arrows
    ============================================================================= */

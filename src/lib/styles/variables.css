@@ -288,14 +288,10 @@
 
 	/* Drag-over states */
 	--stv-drag-over-bg: var(--base-drop-target-bg, var(--stv-drop-valid-bg));
-	--stv-drag-over-border: 2px dashed var(--base-drop-target-border-color, var(--stv-success-color));
 	--stv-drag-over-box-shadow: 0 0 8px color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 40%, transparent);
 
-	/* Drop validation */
+	/* Valid-drop tint (--stv-drag-over-bg falls back to it) */
 	--stv-drop-valid-bg: var(--base-success-bg-subtle, light-dark(color-mix(in srgb, var(--stv-success-color) 10%, transparent), color-mix(in srgb, var(--stv-success-color) 20%, transparent)));
-	--stv-drop-valid-border-color: var(--stv-success-color);
-	--stv-drop-invalid-bg: var(--base-danger-bg-subtle, light-dark(color-mix(in srgb, var(--stv-danger-color) 10%, transparent), color-mix(in srgb, var(--stv-danger-color) 20%, transparent)));
-	--stv-drop-invalid-border-color: var(--stv-danger-color);
 
 	/* Drag-over highlight (a row accepting the drop) */
 	--stv-drag-over-highlight-bg: var(--base-drop-target-bg-active, var(--base-success-bg-subtle-hover, light-dark(color-mix(in srgb, var(--stv-success-color) 15%, transparent), color-mix(in srgb, var(--stv-success-color) 30%, transparent))));
