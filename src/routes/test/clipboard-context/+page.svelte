@@ -1,12 +1,15 @@
 <script lang="ts">
 	// Deterministic e2e fixture that captures the EXACT context object each clipboard
-	// callback receives, serialized to the DOM so a spec can assert field-by-field:
+	// callback receives, recorded through the devkit's call recorders (window.fixture.calls, read
+	// with getRecordedCalls) so a spec can assert field-by-field:
 	//   - nodeOutputTransformationCallback / nodeInputTransformationCallback (NodeTransformContext)
 	//   - beforeCopyCallback / beforeCutCallback (BeforeCopyContext / BeforeCutContext)
 	//   - beforePasteCallback (BeforePasteContext) / beforeDeleteCallback (BeforeDeleteContext)
 	//   - beforeKeydownCallback ({ event, focusedNode, selectedNodes, controller })
 	// Two trees (treeA source / treeB target) exercise same-tree vs cross-tree source refs.
 	// Targeted by e2e/clipboard-context.spec.ts.
+	import { onMount } from 'svelte';
+	import { createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 	import { Tree, uniqueName } from '$lib/index.js';
 	import type {
 		TreeController,
@@ -46,24 +49,6 @@
 	let pastePosition = $state<'child' | 'before' | 'after'>('child');
 	let pasteAtRoot = $state(false);
 
-	// Captured-context logs (serialized node refs → paths so JSON is cycle-free).
-	let copyCtxLog = $state<any[]>([]);
-	let pasteCtxLog = $state<any[]>([]);
-	let beforeCopyLog = $state<any[]>([]);
-	let beforeCutLog = $state<any[]>([]);
-	let beforePasteLog = $state<any[]>([]);
-	let beforeDeleteLog = $state<any[]>([]);
-	let keydownLog = $state<any[]>([]);
-
-	function clearLogs() {
-		copyCtxLog = [];
-		pasteCtxLog = [];
-		beforeCopyLog = [];
-		beforeCutLog = [];
-		beforePasteLog = [];
-		beforeDeleteLog = [];
-		keydownLog = [];
-	}
 
 	function sortByName({ nodes: items }: { nodes: LTreeNode<Item>[] }) {
 		return [...items].sort((a, b) => (a.data?.name || '').localeCompare(b.data?.name || ''));
@@ -94,12 +79,10 @@
 		};
 	}
 
-	function copyTransform({ data, ...ctx }: NodeTransformCallbackContext<Item>): Item {
-		copyCtxLog = [...copyCtxLog, serializeCtx(data, ctx)];
+	function copyTransform({ data }: NodeTransformCallbackContext<Item>): Item {
 		return data;
 	}
 	function pasteTransform({ data, ...ctx }: NodeTransformCallbackContext<Item>): Item {
-		pasteCtxLog = [...pasteCtxLog, serializeCtx(data, ctx)];
 		const landing =
 			ctx.position === 'child' && ctx.target?.node
 				? Object.values(ctx.target.node.children)
@@ -112,25 +95,6 @@
 		};
 	}
 
-	function beforeCopy(ctx: BeforeCopyContext<Item>) {
-		beforeCopyLog = [...beforeCopyLog, { operation: ctx.operation, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function beforeCut(ctx: BeforeCutContext<Item>) {
-		beforeCutLog = [...beforeCutLog, { operation: ctx.operation, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function beforePaste(ctx: BeforePasteContext<Item>) {
-		beforePasteLog = [
-			...beforePasteLog,
-			{
-				operation: ctx.operation,
-				target: { path: ctx.target.path, node: ctx.target.node?.path ?? null },
-				entries: ctx.entries.map((e) => e.sourcePath)
-			}
-		];
-	}
-	function beforeDelete(ctx: BeforeDeleteContext<Item>) {
-		beforeDeleteLog = [...beforeDeleteLog, { paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
 
 	function clipPaths(controller: TreeController<Item>, focused: LTreeNode<Item> | null): string[] {
 		if (controller.selectedPaths.size > 0) return [...controller.selectedPaths];
@@ -149,15 +113,6 @@
 			selectedNodes: LTreeNode<Item>[];
 			controller: TreeController<Item>;
 		}): false | void {
-			keydownLog = [
-				...keydownLog,
-				{
-					key: event.key,
-					ctrl: event.ctrlKey || event.metaKey,
-					focusedNode: focusedNode?.path ?? null,
-					selectedNodes: selectedNodes.map((n) => n.path)
-				}
-			];
 			const focused = getFocused();
 			const mod = event.ctrlKey || event.metaKey;
 			const key = event.key.toLowerCase();
@@ -185,8 +140,40 @@
 			return;
 		};
 	}
-	const onKeydownA = makeKeydown(() => focusedA);
-	const onKeydownB = makeKeydown(() => focusedB);
+	// Every callback is a devkit call recorder (window.fixture.calls); mapArgs turns the live
+	// context into the plain JSON a spec asserts (node refs → paths), the implementation still
+	// runs (a transform's data, the keydown routing). Created on mount: createCallRecorder touches
+	// window, and the page also renders on the server.
+	type AnyFn = (...args: any[]) => any;
+	let rec = $state<Record<string, AnyFn | undefined>>({});
+	const transformArgs = ({ data, ...ctx }: NodeTransformCallbackContext<Item>) => [serializeCtx(data, ctx)];
+	const keydownArgs = ({ event, focusedNode, selectedNodes }: { event: KeyboardEvent; focusedNode: LTreeNode<Item> | null; selectedNodes: LTreeNode<Item>[] }) => [{
+		key: event.key,
+		ctrl: event.ctrlKey || event.metaKey,
+		focusedNode: focusedNode?.path ?? null,
+		selectedNodes: selectedNodes.map((n) => n.path)
+	}];
+	const copyCutArgs = (ctx: BeforeCopyContext<Item> | BeforeCutContext<Item>) => [{ operation: ctx.operation, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
+	onMount(() => {
+		rec = {
+			nodeOutputTransformationCallback: createCallRecorder('nodeOutputTransformationCallback', copyTransform, { mapArgs: transformArgs }),
+			nodeInputTransformationCallback: createCallRecorder('nodeInputTransformationCallback', pasteTransform, { mapArgs: transformArgs }),
+			beforeCopyCallback: createCallRecorder('beforeCopyCallback', undefined, { mapArgs: copyCutArgs }),
+			beforeCutCallback: createCallRecorder('beforeCutCallback', undefined, { mapArgs: copyCutArgs }),
+			beforePasteCallback: createCallRecorder('beforePasteCallback', undefined, {
+				mapArgs: (ctx: BeforePasteContext<Item>) => [{
+					operation: ctx.operation,
+					target: { path: ctx.target.path, node: ctx.target.node?.path ?? null },
+					entries: ctx.entries.map((e) => e.sourcePath)
+				}]
+			}),
+			beforeDeleteCallback: createCallRecorder('beforeDeleteCallback', undefined, {
+				mapArgs: (ctx: BeforeDeleteContext<Item>) => [{ paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }]
+			}),
+			keydownA: createCallRecorder('beforeKeydownCallback', makeKeydown(() => focusedA), { mapArgs: keydownArgs }),
+			keydownB: createCallRecorder('beforeKeydownCallback', makeKeydown(() => focusedB), { mapArgs: keydownArgs })
+		};
+	});
 </script>
 
 <svelte:head><title>Test — Clipboard Context</title></svelte:head>
@@ -195,20 +182,12 @@
 	<h1>Clipboard context test</h1>
 
 	<div class="controls">
-		<button data-testid="clear" onclick={clearLogs}>Clear logs</button>
 		<label><input type="radio" data-testid="pos-child" name="pos" value="child" bind:group={pastePosition} /> child</label>
 		<label><input type="radio" data-testid="pos-before" name="pos" value="before" bind:group={pastePosition} /> before</label>
 		<label><input type="radio" data-testid="pos-after" name="pos" value="after" bind:group={pastePosition} /> after</label>
 		<label><input type="checkbox" data-testid="paste-at-root" bind:checked={pasteAtRoot} /> paste at root</label>
 	</div>
 
-	<pre data-testid="copy-ctx">{JSON.stringify(copyCtxLog)}</pre>
-	<pre data-testid="paste-ctx">{JSON.stringify(pasteCtxLog)}</pre>
-	<pre data-testid="before-copy-ctx">{JSON.stringify(beforeCopyLog)}</pre>
-	<pre data-testid="before-cut-ctx">{JSON.stringify(beforeCutLog)}</pre>
-	<pre data-testid="before-paste-ctx">{JSON.stringify(beforePasteLog)}</pre>
-	<pre data-testid="before-delete-ctx">{JSON.stringify(beforeDeleteLog)}</pre>
-	<pre data-testid="keydown-ctx">{JSON.stringify(keydownLog)}</pre>
 
 	<div class="trees">
 		<div class="tree" data-testid="tree-a" style="max-width: 360px; border: 1px solid #ccc;">
@@ -224,13 +203,13 @@
 				selectionMode="multiple"
 				bind:focusedNode={focusedA}
 				bind:selectedPaths={highlightedA}
-				beforeKeydownCallback={onKeydownA}
-				beforeCopyCallback={beforeCopy}
-				beforeCutCallback={beforeCut}
-				beforePasteCallback={beforePaste}
-				beforeDeleteCallback={beforeDelete}
-				nodeOutputTransformationCallback={copyTransform}
-				nodeInputTransformationCallback={pasteTransform}
+				beforeKeydownCallback={rec.keydownA}
+				beforeCopyCallback={rec.beforeCopyCallback}
+				beforeCutCallback={rec.beforeCutCallback}
+				beforePasteCallback={rec.beforePasteCallback}
+				beforeDeleteCallback={rec.beforeDeleteCallback}
+				nodeOutputTransformationCallback={rec.nodeOutputTransformationCallback}
+				nodeInputTransformationCallback={rec.nodeInputTransformationCallback}
 			>
 				{#snippet nodeTemplate(node: LTreeNode<Item>)}
 					<span data-name={node.data?.name} data-path={node.path}>{node.data?.name}</span>
@@ -251,13 +230,13 @@
 				selectionMode="multiple"
 				bind:focusedNode={focusedB}
 				bind:selectedPaths={highlightedB}
-				beforeKeydownCallback={onKeydownB}
-				beforeCopyCallback={beforeCopy}
-				beforeCutCallback={beforeCut}
-				beforePasteCallback={beforePaste}
-				beforeDeleteCallback={beforeDelete}
-				nodeOutputTransformationCallback={copyTransform}
-				nodeInputTransformationCallback={pasteTransform}
+				beforeKeydownCallback={rec.keydownB}
+				beforeCopyCallback={rec.beforeCopyCallback}
+				beforeCutCallback={rec.beforeCutCallback}
+				beforePasteCallback={rec.beforePasteCallback}
+				beforeDeleteCallback={rec.beforeDeleteCallback}
+				nodeOutputTransformationCallback={rec.nodeOutputTransformationCallback}
+				nodeInputTransformationCallback={rec.nodeInputTransformationCallback}
 			>
 				{#snippet nodeTemplate(node: LTreeNode<Item>)}
 					<span data-name={node.data?.name} data-path={node.path}>{node.data?.name}</span>
@@ -265,6 +244,9 @@
 			</Tree>
 		</div>
 	</div>
+
+	<!-- The recorded calls, for a human (the devkit prints each one here). -->
+	<pre data-testid="clipboard-context-log"></pre>
 </main>
 
 <style>

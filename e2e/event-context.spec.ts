@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E that asserts the EXACT context object each on* EVENT receives on
@@ -41,9 +41,14 @@ async function ctrlClickA(page: Page, name: string) {
 	await nodeA(page, name).click({ modifiers: ['Control'] });
 	await treeA(page).focus();
 }
-async function readLog(page: Page, testid: string): Promise<any[]> {
-	const txt = await page.getByTestId(testid).textContent();
-	return JSON.parse(txt || '[]');
+/** What the page's call recorder for `name` (onNodeClick, onNodeDrop, …) received, call by call. */
+async function readCalls(page: Page, name: string): Promise<any[]> {
+	return (await getRecordedCalls(page, name)).map((call) => call.args[0]);
+}
+/** The order of the click events on tree A: click / selection / focus. */
+async function eventOrder(page: Page): Promise<string[]> {
+	const short: Record<string, string> = { onNodeClick: 'click', onSelectionChange: 'selection', onFocusChange: 'focus' };
+	return (await getRecordedCalls(page)).map((call) => short[call.name]).filter(Boolean);
 }
 const sorted = (a: string[]) => [...a].sort();
 
@@ -74,12 +79,12 @@ test.describe('Event contexts', () => {
 		await page.goto(PAGE);
 		await page.waitForLoadState('networkidle');
 		await page.locator('h1').first().waitFor();
-		await page.getByTestId('clear').click();
+		await clearRecordings(page);
 	});
 
 	test('onNodeClick carries a NodeRef with resolved parent + siblings', async ({ page }) => {
 		await clickA(page, 'A1'); // path 1.1
-		const click = await readLog(page, 'click-ctx');
+		const click = await readCalls(page, 'onNodeClick');
 		expect(click).toHaveLength(1);
 		const c = click[0];
 		expect(c.path).toBe('1.1');
@@ -88,7 +93,7 @@ test.describe('Event contexts', () => {
 		expect(sorted(c.siblings)).toEqual(['1.1', '1.2']); // A's children
 
 		// click also fires onSelectionChange with the resolved node
-		const hl = await readLog(page, 'highlight-ctx');
+		const hl = await readCalls(page, 'onSelectionChange');
 		expect(hl[hl.length - 1]).toEqual({ paths: ['1.1'], nodes: ['1.1'] });
 	});
 
@@ -97,16 +102,16 @@ test.describe('Event contexts', () => {
 		// like native click → change.
 		await page.clock.install(); // the double-click window is Date.now()-based
 		await clickA(page, 'A1');
-		expect(await readLog(page, 'event-order')).toEqual(['click', 'selection', 'focus']);
-		await page.getByTestId('clear').click();
+		expect(await eventOrder(page)).toEqual(['click', 'selection', 'focus']);
+		await clearRecordings(page);
 		await page.clock.fastForward(450); // past the 400ms double-click window
 		await clickA(page, 'A1'); // same node again: no change → only the click
-		expect(await readLog(page, 'event-order')).toEqual(['click']);
+		expect(await eventOrder(page)).toEqual(['click']);
 	});
 
 	test('onNodeDoubleClick carries a NodeRef', async ({ page }) => {
 		await nodeA(page, 'A2').dblclick();
-		const dbl = await readLog(page, 'dblclick-ctx');
+		const dbl = await readCalls(page, 'onNodeDoubleClick');
 		expect(dbl.length).toBeGreaterThanOrEqual(1);
 		const d = dbl[dbl.length - 1];
 		expect(d.node).toBe('1.2');
@@ -115,7 +120,7 @@ test.describe('Event contexts', () => {
 
 	test('onCheckedChange carries { paths, nodes } for the checkbox set', async ({ page }) => {
 		await checkboxA(page, '1.1').click(); // toggle A1's checkbox
-		const sel = await readLog(page, 'selection-ctx');
+		const sel = await readCalls(page, 'onCheckedChange');
 		expect(sel.length).toBeGreaterThanOrEqual(1);
 		expect(sel[sel.length - 1]).toEqual({ paths: ['1.1'], nodes: ['1.1'] });
 	});
@@ -123,7 +128,7 @@ test.describe('Event contexts', () => {
 	test('onNodeCopy / onNodeCut carry { operation, paths, nodes }', async ({ page }) => {
 		await clickA(page, 'A1');
 		await page.keyboard.press('Control+c');
-		expect((await readLog(page, 'copy-ctx'))[0]).toEqual({
+		expect((await readCalls(page, 'onNodeCopy'))[0]).toEqual({
 			operation: 'copy',
 			paths: ['1.1'],
 			nodes: ['1.1']
@@ -131,7 +136,7 @@ test.describe('Event contexts', () => {
 
 		await treeA(page).focus();
 		await page.keyboard.press('Control+x');
-		expect((await readLog(page, 'cut-ctx'))[0]).toEqual({
+		expect((await readCalls(page, 'onNodeCut'))[0]).toEqual({
 			operation: 'cut',
 			paths: ['1.1'],
 			nodes: ['1.1']
@@ -141,13 +146,13 @@ test.describe('Event contexts', () => {
 	test('onNodeDelete carries { paths, nodes } (pre-removal snapshot, no operation)', async ({ page }) => {
 		await clickA(page, 'A2'); // highlight 1.2
 		await page.keyboard.press('Delete');
-		const del = await readLog(page, 'delete-ctx');
+		const del = await readCalls(page, 'onNodeDelete');
 		expect(del[0]).toEqual({ operation: null, paths: ['1.2'], nodes: ['1.2'] });
 	});
 
 	test('onNodeDragStart carries a NodeDragContext (event + single-item dragged)', async ({ page }) => {
 		await dragTo(rowA(page, '1.1'), rowA(page, '2'), 'after');
-		const ds = await readLog(page, 'dragstart-ctx');
+		const ds = await readCalls(page, 'onNodeDragStart');
 		expect(ds.length).toBeGreaterThanOrEqual(1);
 		const s = ds[0];
 		expect(s.node).toBe('1.1'); // the grabbed node
@@ -158,7 +163,7 @@ test.describe('Event contexts', () => {
 
 	test('onNodeDrop (same-tree move): source/target + dragged[1] + dropped[1] placed', async ({ page }) => {
 		await dragTo(rowA(page, '1.1'), rowA(page, '2'), 'after');
-		const drop = await readLog(page, 'drop-ctx');
+		const drop = await readCalls(page, 'onNodeDrop');
 		expect(drop).toHaveLength(1);
 		const d = drop[0];
 		expect(d.operation).toBe('move');
@@ -174,7 +179,7 @@ test.describe('Event contexts', () => {
 	test('multi-drag is single-origin: dragStart fires ONCE carrying the full dragged set', async ({ page }) => {
 		await clickA(page, 'A1'); // highlight {1.1}
 		await ctrlClickA(page, 'A2'); // highlight {1.1, 1.2}
-		await page.getByTestId('clear').click();
+		await clearRecordings(page);
 
 		// A drag has one DOM origin, so onNodeDragStart fires once even for a 2-node
 		// selection — `dragged` is how the whole set is exposed. The pointer-driven drag
@@ -182,7 +187,7 @@ test.describe('Event contexts', () => {
 		// and assert dragStart fired exactly once carrying the full {1.1, 1.2} set.
 		await dragTo(rowA(page, '1.1'), rowA(page, '2'), 'after');
 
-		const ds = await readLog(page, 'dragstart-ctx');
+		const ds = await readCalls(page, 'onNodeDragStart');
 		expect(ds).toHaveLength(1); // ONE fire, not one-per-selected-node
 		expect(ds[0].node).toBe('1.1'); // lead = the grabbed node
 		expect(sorted(ds[0].dragged.map((r: any) => r.node))).toEqual(['1.1', '1.2']); // full set
@@ -190,7 +195,7 @@ test.describe('Event contexts', () => {
 
 	test('cross-tree drop: source resolves to the origin path, dropped is null (consumer inserts)', async ({ page }) => {
 		await dragTo(rowA(page, '1.1'), rowB(page, '1'), 'child');
-		const drop = await readLog(page, 'drop-ctx');
+		const drop = await readCalls(page, 'onNodeDrop');
 		expect(drop).toHaveLength(1);
 		const d = drop[0];
 		expect(d.source.node).toBe('1.1'); // the dragged node from tree A

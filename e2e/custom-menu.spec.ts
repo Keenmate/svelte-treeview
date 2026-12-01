@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * Custom menu renderer on /test/custom-menu: a consumer-rendered menu over the public API
@@ -8,8 +8,9 @@ import { test, expect, type Page } from './fixtures';
 
 const PAGE = '/test/custom-menu';
 
+/** Every recorded call's lines, in the order they happened. */
 async function log(page: Page): Promise<string[]> {
-	return JSON.parse((await page.getByTestId('log').textContent()) || '[]');
+	return (await getRecordedCalls<string[]>(page)).flatMap((call) => call.args);
 }
 function item(page: Page, text: string) {
 	return page.getByTestId('item').filter({ hasText: text });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { recordCall } from '../recorders.js';
 	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// Context-menu model fixture (web-treeview parity): built-in action names + labels,
 	// custom items, createMenuDivider(), beforeActionCallback / item onClick / onAction order,
@@ -18,7 +19,6 @@
 		{ id: 3, path: '3', name: 'C' }
 	];
 
-	let log = $state<string[]>([]);
 	let isBlocking = $state(false);
 	let expanded = $state<Set<string>>(new Set());
 	let presentation = $state<'auto' | 'sheet'>('auto');
@@ -26,10 +26,11 @@
 	let resolveLazy: (() => void) | null = null;
 	if (typeof window !== 'undefined') ensureFixtureHooks().resolveLazy = () => resolveLazy?.();
 
+	const recordMenu = recordCall('getContextMenuItemsCallback', (ctx: TreeMenuContext<Item>) => [
+		`menu:${ctx.path}:${ctx.parent?.path ?? 'root'}:${ctx.siblings.length}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`
+	]);
 	function menu(ctx: TreeMenuContext<Item>): TreeMenuEntry<Item>[] {
-		// Called while the menu renders — record on a microtask (no state writes during render).
-		const entry = `menu:${ctx.path}:${ctx.parent?.path ?? 'root'}:${ctx.siblings.length}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`;
-		queueMicrotask(() => (log = [...log, entry]));
+		recordMenu(ctx);
 		return [
 			'copy',
 			'paste',
@@ -45,8 +46,8 @@
 			'sort',
 			{ action: 'sort-all', text: 'Sort everything' },
 			{ id: 'hidden', text: 'Hidden', isVisible: false },
-			{ id: 'custom', text: 'Custom', icon: '★', shortcut: 'Ctrl+K', onClick: (d) => { log = [...log, `click:${d.id}:${d.path}`]; } },
-			{ id: 'parent', text: 'More', children: [{ id: 'child', text: 'Child item', onClick: (d) => { log = [...log, `click:${d.id}`]; } }] },
+			{ id: 'custom', text: 'Custom', icon: '★', shortcut: 'Ctrl+K', onClick: recordCall('onClick', (d: TreeActionEventDetail<Item>) => [`click:${d.id}:${d.path}`]) },
+			{ id: 'parent', text: 'More', children: [{ id: 'child', text: 'Child item', onClick: recordCall('onClick', (d: TreeActionEventDetail<Item>) => [`click:${d.id}`]) }] },
 			{
 				id: 'lazy',
 				text: 'Lazy',
@@ -58,10 +59,13 @@
 		];
 	}
 
-	function before(d: TreeActionEventDetail<Item>) {
-		log = [...log, `before:${d.action}:${d.id ?? '-'}`];
-		if (isBlocking) return false;
-	}
+	const before = recordCall(
+		'beforeActionCallback',
+		(d: TreeActionEventDetail<Item>) => [`before:${d.action}:${d.id ?? '-'}`],
+		(): false | void => {
+			if (isBlocking) return false;
+		}
+	);
 </script>
 
 <svelte:head>
@@ -70,9 +74,7 @@
 
 <main>
 	<button data-testid="block" onclick={() => (isBlocking = !isBlocking)}>block: {isBlocking}</button>
-	<button data-testid="clear-log" onclick={() => (log = [])}>clear</button>
 	<button data-testid="sheet" onclick={() => (presentation = presentation === 'sheet' ? 'auto' : 'sheet')}>presentation: {presentation}</button>
-	<pre data-testid="log">{JSON.stringify(log)}</pre>
 	<pre data-testid="expanded">{JSON.stringify([...expanded].sort())}</pre>
 
 	<div data-testid="tree">
@@ -87,7 +89,7 @@
 			getContextMenuItemsCallback={menu}
 			menuPresentation={presentation}
 			beforeActionCallback={before}
-			onAction={(d) => (log = [...log, `action:${d.action}:${d.id ?? '-'}:${d.source}`])}
+			onAction={recordCall('onAction', (d: TreeActionEventDetail<Item>) => [`action:${d.action}:${d.id ?? '-'}:${d.source}`])}
 		/>
 	</div>
 </main>

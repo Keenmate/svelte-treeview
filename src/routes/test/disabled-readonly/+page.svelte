@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { recordCall } from '../recorders.js';
 	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// isDisabled / isReadonly (= web-treeview's test/disabled-readonly.html; core SPEC §6.4 — every
 	// data-input component has the pair). ?state=disabled|readonly starts the tree that way.
@@ -20,10 +21,8 @@
 	const initialState = page.url.searchParams.get('state');
 	let isDisabled = $state(initialState === 'disabled');
 	let isReadonly = $state(initialState === 'readonly');
-	let log = $state<string[]>([]);
 	let treeRef: ReturnType<typeof Tree<Item>> | undefined = $state();
 
-	const add = (entry: string) => (log = [...log, entry]);
 	const paths = (p: Iterable<string>) => [...p].sort().join(',');
 
 	if (typeof window !== 'undefined') {
@@ -51,19 +50,19 @@
 			{isDisabled}
 			{isReadonly}
 			getContextMenuItemsCallback={() => ['copy', 'cut', 'paste', 'delete', 'expand', 'sort-all']}
-			onNodeClick={({ path }) => add(`node-click:${path}`)}
-			onSelectionChange={({ paths: p }) => add(`selection-change:${paths(p)}`)}
-			onCheckedChange={({ paths: p }) => add(`checked-change:${paths(p)}`)}
-			onExpandedChange={() => add('expanded-change')}
-			onFocusChange={({ focusedNode }) => add(`focus-change:${focusedNode?.path ?? ''}`)}
-			onNodeDragStart={({ path }) => add(`node-drag-start:${path}`)}
-			onNodeDrop={({ source }) => add(`node-drop:${source.path}`)}
-			onNodeCopy={({ paths: p }) => add(`node-copy:${p.join(',')}`)}
-			onNodeCut={({ paths: p }) => add(`node-cut:${p.join(',')}`)}
-			onNodeDelete={({ paths: p }) => add(`node-delete:${p.join(',')}`)}
-			onNodePaste={() => add('node-paste')}
+			onNodeClick={recordCall('onNodeClick', ({ path }: { path: string }) => [`node-click:${path}`])}
+			onSelectionChange={recordCall('onSelectionChange', ({ paths: p }: { paths: Iterable<string> }) => [`selection-change:${paths(p)}`])}
+			onCheckedChange={recordCall('onCheckedChange', ({ paths: p }: { paths: Iterable<string> }) => [`checked-change:${paths(p)}`])}
+			onExpandedChange={recordCall('onExpandedChange', () => ['expanded-change'])}
+			onFocusChange={recordCall('onFocusChange', ({ focusedNode }: { focusedNode: { path: string } | null }) => [`focus-change:${focusedNode?.path ?? ''}`])}
+			onNodeDragStart={recordCall('onNodeDragStart', ({ path }: { path: string }) => [`node-drag-start:${path}`])}
+			onNodeDrop={recordCall('onNodeDrop', ({ source }: { source: { path: string } }) => [`node-drop:${source.path}`])}
+			onNodeCopy={recordCall('onNodeCopy', ({ paths: p }: { paths: string[] }) => [`node-copy:${p.join(',')}`])}
+			onNodeCut={recordCall('onNodeCut', ({ paths: p }: { paths: string[] }) => [`node-cut:${p.join(',')}`])}
+			onNodeDelete={recordCall('onNodeDelete', ({ paths: p }: { paths: string[] }) => [`node-delete:${p.join(',')}`])}
+			onNodePaste={recordCall('onNodePaste', () => ['node-paste'])}
 		/>
 	</div>
 	<button type="button" data-testid="after">after</button>
-	<pre data-testid="log">{JSON.stringify(log)}</pre>
+	<pre data-testid="disabled-readonly-log"></pre>
 </main>

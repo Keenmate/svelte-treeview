@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Deterministic e2e fixture that captures the EXACT context object each on* EVENT
-	// receives, serialized to the DOM so a spec can assert field-by-field:
+	// receives, recorded through the devkit's call recorders (window.fixture.calls, read with
+	// getRecordedCalls) so a spec can assert field-by-field:
 	//   - onNodeClick / onNodeDoubleClick (NodeRef)
 	//   - onNodeDragStart / onNodeDragOver (NodeDragContext: NodeRef + event + dragged)
 	//   - onNodeDrop (NodeDropContext: source, target, dragged, dropped, position, operation)
@@ -8,7 +9,8 @@
 	//   - onNodeCopy / onNodeCut / onNodeDelete ({ operation?, paths, nodes })
 	// Two trees (treeA source / treeB target) exercise same-tree vs cross-tree drops.
 	// Targeted by e2e/event-context.spec.ts.
-	import { untrack } from 'svelte';
+	import { onMount } from 'svelte';
+	import { createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 	import { Tree } from '$lib/index.js';
 	import type {
 		NodeRef,
@@ -49,34 +51,6 @@
 	let highlightedA = $state<Set<string>>(new Set());
 	let highlightedB = $state<Set<string>>(new Set());
 
-	// Captured-context logs (serialized node refs → paths so JSON is cycle-free).
-	let clickLog = $state<any[]>([]);
-	let dblclickLog = $state<any[]>([]);
-	let dragStartLog = $state<any[]>([]);
-	let dragOverLog = $state<any[]>([]);
-	let dropLog = $state<any[]>([]);
-	let selectionLog = $state<any[]>([]);
-	let checkedLog = $state<any[]>([]);
-	let copyLog = $state<any[]>([]);
-	let cutLog = $state<any[]>([]);
-	let deleteLog = $state<any[]>([]);
-	// Order of the click events on treeA (onNodeClick / onSelectionChange / onFocusChange).
-	let orderLog = $state<string[]>([]);
-	const logOrder = (name: string) => (orderLog = [...untrack(() => orderLog), name]);
-
-	function clearLogs() {
-		clickLog = [];
-		dblclickLog = [];
-		dragStartLog = [];
-		dragOverLog = [];
-		dropLog = [];
-		selectionLog = [];
-		checkedLog = [];
-		copyLog = [];
-		cutLog = [];
-		deleteLog = [];
-		orderLog = [];
-	}
 
 	function sortByName({ nodes: items }: { nodes: LTreeNode<Item>[] }) {
 		return [...items].sort((a, b) => (a.data?.name || '').localeCompare(b.data?.name || ''));
@@ -105,55 +79,55 @@
 		};
 	}
 
-	function logClick(ctx: NodeRef<Item>) {
-		logOrder('click');
-		clickLog = [...clickLog, ref(ctx)];
-	}
-	function logDblClick(ctx: NodeRef<Item>) {
-		dblclickLog = [...dblclickLog, ref(ctx)];
-	}
-	function logDragStart(ctx: NodeDragContext<Item>) {
-		dragStartLog = [
-			...dragStartLog,
-			{ ...ref(ctx), hasEvent: !!ctx.event, dragged: refs(ctx.dragged) }
-		];
-	}
-	function logDragOver(ctx: NodeDragContext<Item>) {
-		dragOverLog = [
-			...dragOverLog,
-			{ ...ref(ctx), hasEvent: !!ctx.event, dragged: refs(ctx.dragged) }
-		];
-	}
-	function logDrop(ctx: NodeDropContext<Item>) {
-		dropLog = [
-			...dropLog,
-			{
-				source: namedRef(ctx.source),
-				target: namedRef(ctx.target),
-				dragged: ctx.dragged.map(namedRef),
-				dropped: ctx.dropped ? refs(ctx.dropped) : null,
-				position: ctx.position,
-				operation: ctx.operation,
-				hasEvent: !!ctx.event
-			}
-		];
-	}
-	function logSelection(ctx: SelectionChangeContext<Item>) {
-		logOrder('selection');
-		selectionLog = [...selectionLog, { paths: [...ctx.paths], nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function logChecked(ctx: CheckedChangeContext<Item>) {
-		checkedLog = [...checkedLog, { paths: [...ctx.paths], nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function logCopy(ctx: NodeCopyContext<Item>) {
-		copyLog = [...copyLog, { operation: ctx.operation, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function logCut(ctx: NodeCutContext<Item>) {
-		cutLog = [...cutLog, { operation: ctx.operation, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
-	function logDelete(ctx: NodeDeleteContext<Item>) {
-		deleteLog = [...deleteLog, { operation: (ctx as { operation?: string }).operation ?? null, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
-	}
+	// Every callback is a devkit call recorder (window.fixture.calls, in one order); mapArgs turns
+	// the live context into the plain JSON a spec asserts (node refs → paths). Created on mount:
+	// createCallRecorder touches window, and the page also renders on the server.
+	type Recorders = {
+		onNodeClick?: (ctx: NodeRef<Item>) => void;
+		onNodeDoubleClick?: (ctx: NodeRef<Item>) => void;
+		onNodeDragStart?: (ctx: NodeDragContext<Item>) => void;
+		onNodeDragOver?: (ctx: NodeDragContext<Item>) => void;
+		onNodeDrop?: (ctx: NodeDropContext<Item>) => void;
+		onSelectionChange?: (ctx: SelectionChangeContext<Item>) => void;
+		onCheckedChange?: (ctx: CheckedChangeContext<Item>) => void;
+		onNodeCopy?: (ctx: NodeCopyContext<Item>) => void;
+		onNodeCut?: (ctx: NodeCutContext<Item>) => void;
+		onNodeDelete?: (ctx: NodeDeleteContext<Item>) => void;
+		onFocusChange?: () => void;
+	};
+	let rec = $state<Recorders>({});
+	const setPaths = (ctx: { paths: Iterable<string>; nodes: LTreeNode<Item>[] }) => [{ paths: [...ctx.paths], nodes: ctx.nodes.map((n) => n.path) }];
+	const clipboardCtx = (ctx: { operation?: string; paths: string[]; nodes: LTreeNode<Item>[] }) =>
+		[{ operation: ctx.operation ?? null, paths: ctx.paths, nodes: ctx.nodes.map((n) => n.path) }];
+	onMount(() => {
+		rec = {
+			onNodeClick: createCallRecorder('onNodeClick', undefined, { mapArgs: (ctx: NodeRef<Item>) => [ref(ctx)] }),
+			onNodeDoubleClick: createCallRecorder('onNodeDoubleClick', undefined, { mapArgs: (ctx: NodeRef<Item>) => [ref(ctx)] }),
+			onNodeDragStart: createCallRecorder('onNodeDragStart', undefined, {
+				mapArgs: (ctx: NodeDragContext<Item>) => [{ ...ref(ctx), hasEvent: !!ctx.event, dragged: refs(ctx.dragged) }]
+			}),
+			onNodeDragOver: createCallRecorder('onNodeDragOver', undefined, {
+				mapArgs: (ctx: NodeDragContext<Item>) => [{ ...ref(ctx), hasEvent: !!ctx.event, dragged: refs(ctx.dragged) }]
+			}),
+			onNodeDrop: createCallRecorder('onNodeDrop', undefined, {
+				mapArgs: (ctx: NodeDropContext<Item>) => [{
+					source: namedRef(ctx.source),
+					target: namedRef(ctx.target),
+					dragged: ctx.dragged.map(namedRef),
+					dropped: ctx.dropped ? refs(ctx.dropped) : null,
+					position: ctx.position,
+					operation: ctx.operation,
+					hasEvent: !!ctx.event
+				}]
+			}),
+			onSelectionChange: createCallRecorder('onSelectionChange', undefined, { mapArgs: setPaths }),
+			onCheckedChange: createCallRecorder('onCheckedChange', undefined, { mapArgs: setPaths }),
+			onNodeCopy: createCallRecorder('onNodeCopy', undefined, { mapArgs: clipboardCtx }),
+			onNodeCut: createCallRecorder('onNodeCut', undefined, { mapArgs: clipboardCtx }),
+			onNodeDelete: createCallRecorder('onNodeDelete', undefined, { mapArgs: clipboardCtx }),
+			onFocusChange: createCallRecorder('onFocusChange', undefined, { mapArgs: () => [] })
+		};
+	});
 </script>
 
 <svelte:head><title>Test — Event Context</title></svelte:head>
@@ -161,21 +135,6 @@
 <main>
 	<h1>Event context test</h1>
 
-	<div class="controls">
-		<button data-testid="clear" onclick={clearLogs}>Clear logs</button>
-	</div>
-
-	<pre data-testid="click-ctx">{JSON.stringify(clickLog)}</pre>
-	<pre data-testid="dblclick-ctx">{JSON.stringify(dblclickLog)}</pre>
-	<pre data-testid="dragstart-ctx">{JSON.stringify(dragStartLog)}</pre>
-	<pre data-testid="dragover-ctx">{JSON.stringify(dragOverLog)}</pre>
-	<pre data-testid="drop-ctx">{JSON.stringify(dropLog)}</pre>
-	<pre data-testid="highlight-ctx">{JSON.stringify(selectionLog)}</pre>
-	<pre data-testid="selection-ctx">{JSON.stringify(checkedLog)}</pre>
-	<pre data-testid="copy-ctx">{JSON.stringify(copyLog)}</pre>
-	<pre data-testid="cut-ctx">{JSON.stringify(cutLog)}</pre>
-	<pre data-testid="delete-ctx">{JSON.stringify(deleteLog)}</pre>
-	<pre data-testid="event-order">{JSON.stringify(orderLog)}</pre>
 
 	<div class="trees">
 		<div class="tree" data-testid="tree-a" style="max-width: 360px; border: 1px solid #ccc;">
@@ -196,17 +155,17 @@
 				isKeyboardShortcutsEnabled={true}
 				bind:focusedNode={focusedA}
 				bind:selectedPaths={highlightedA}
-				onNodeClick={logClick}
-				onNodeDoubleClick={logDblClick}
-				onNodeDragStart={logDragStart}
-				onNodeDragOver={logDragOver}
-				onNodeDrop={logDrop}
-				onSelectionChange={logSelection}
-				onCheckedChange={logChecked}
-				onNodeCopy={logCopy}
-				onNodeCut={logCut}
-				onNodeDelete={logDelete}
-				onFocusChange={() => logOrder('focus')}
+				onNodeClick={rec.onNodeClick}
+				onNodeDoubleClick={rec.onNodeDoubleClick}
+				onNodeDragStart={rec.onNodeDragStart}
+				onNodeDragOver={rec.onNodeDragOver}
+				onNodeDrop={rec.onNodeDrop}
+				onSelectionChange={rec.onSelectionChange}
+				onCheckedChange={rec.onCheckedChange}
+				onNodeCopy={rec.onNodeCopy}
+				onNodeCut={rec.onNodeCut}
+				onNodeDelete={rec.onNodeDelete}
+				onFocusChange={rec.onFocusChange}
 			>
 				{#snippet nodeTemplate(node: LTreeNode<Item>)}
 					<span data-name={node.data?.name} data-path={node.path}>{node.data?.name}</span>
@@ -230,7 +189,7 @@
 				getIsDropAllowedCallback={() => true}
 				bind:focusedNode={focusedB}
 				bind:selectedPaths={highlightedB}
-				onNodeDrop={logDrop}
+				onNodeDrop={rec.onNodeDrop}
 			>
 				{#snippet nodeTemplate(node: LTreeNode<Item>)}
 					<span data-name={node.data?.name} data-path={node.path}>{node.data?.name}</span>
@@ -238,11 +197,13 @@
 			</Tree>
 		</div>
 	</div>
+
+	<!-- The recorded calls, for a human (the devkit prints each one here). -->
+	<pre data-testid="event-context-log"></pre>
 </main>
 
 <style>
 	main { padding: 1rem; font-family: system-ui, sans-serif; }
-	.controls { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
 	.trees { display: flex; gap: 1rem; }
 	pre { font-size: 11px; white-space: pre-wrap; word-break: break-all; margin: 2px 0; }
 </style>

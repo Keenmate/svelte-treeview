@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { recordCall } from '../recorders.js';
 	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// isExternalDropEnabled (= web-treeview's test/external-drop.html): native drops from OUTSIDE the
 	// tree — files, text, links. "tree" has a folder, a file that only takes before / after, and a
@@ -15,25 +16,20 @@
 		{ id: 4, path: '3', name: 'Locked', isLocked: true }
 	];
 
-	let drops = $state<unknown[]>([]);
 	let isFilesOnly = $state(false);
 	let isDisabled = $state(false);
 	let dragDropMode = $state<'none' | 'both'>('both');
 	let dropZoneMode = $state<'glow' | 'floating'>('glow');
 
-	function log({ target, position, external }: ExternalDropContext<Row>) {
-		drops = [
-			...drops,
-			{
-				target: target?.path ?? null,
-				targetName: target?.node?.data?.name ?? null,
-				position,
-				types: external.types,
-				files: external.files.map((f) => `${f.name}:${f.size}`),
-				data: external.data
-			}
-		];
-	}
+	// What a drop carried, as plain data (the File objects and the live nodes don't serialize).
+	const log = recordCall('onExternalDrop', ({ target, position, external }: ExternalDropContext<Row>) => [{
+		target: target?.path ?? null,
+		targetName: target?.node?.data?.name ?? null,
+		position,
+		types: external.types,
+		files: external.files.map((f) => `${f.name}:${f.size}`),
+		data: external.data
+	}]);
 	const filesOnly = ({ types }: ExternalDragOverContext<Row>) => !isFilesOnly || types.includes('Files');
 	const allowedPositions = ({ node }: { node: LTreeNode<Row> }): DropPosition[] | null =>
 		node.data?.isFile ? ['before', 'after'] : null;
@@ -50,7 +46,6 @@
 
 <main style="padding: 1rem">
 	<h1>External drop test</h1>
-	<pre data-testid="drops">{JSON.stringify(drops)}</pre>
 	<div style="display: flex; gap: 1rem">
 		<div data-testid="tree" style="width: 320px; border: 1px solid #ccc">
 			<Tree
@@ -73,4 +68,5 @@
 			<Tree treeId="ext-empty" nodes={[]} dragDropMode="both" isExternalDropEnabled onExternalDrop={log} />
 		</div>
 	</div>
+	<pre data-testid="external-drop-log"></pre>
 </main>

@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged } from './fixtures';
+import { test, expect, type Page, expectUnchanged, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * Expand family (web-treeview parity) on /test/state-events: bind:expandedPaths,
@@ -8,8 +8,10 @@ import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 const PAGE = '/test/state-events';
 
+/** The expand-side calls' lines (before / expand / collapse / changed), in order. */
+const EXPAND_CALLS = ['beforeExpandCallback', 'onNodeExpand', 'onNodeCollapse', 'onExpandedChange'];
 async function log(page: Page): Promise<string[]> {
-	return JSON.parse((await page.getByTestId('log').textContent()) || '[]');
+	return (await getRecordedCalls<string[]>(page)).filter((call) => EXPAND_CALLS.includes(call.name)).flatMap((call) => call.args);
 }
 async function expanded(page: Page): Promise<string[]> {
 	return JSON.parse((await page.getByTestId('expanded').textContent()) || '[]');
@@ -24,14 +26,14 @@ function toggle(page: Page, path: string) {
 test.beforeEach(async ({ page }) => {
 	await page.goto(PAGE);
 	await expect(page.locator('.stv__node[data-tree-path="1"]')).toBeVisible();
-	await page.getByTestId('clear-log').click();
+	await clearRecordings(page);
 });
 
 test('toggle click fires before → expand → changed; collapse fires collapse → changed', async ({ page }) => {
 	await toggle(page, '1').click();
 	await expect.poll(() => log(page)).toEqual(['before:1:ctrl', 'expand:1', 'changed:1']);
 	expect(await expanded(page)).toEqual(['1']);
-	await page.getByTestId('clear-log').click();
+	await clearRecordings(page);
 	await toggle(page, '1').click();
 	await expect.poll(() => log(page)).toEqual(['collapse:1', 'changed:']);
 	expect(await expanded(page)).toEqual([]);
@@ -40,7 +42,7 @@ test('toggle click fires before → expand → changed; collapse fires collapse 
 test('expandNodes opens collapsed ancestors and fires expand for each', async ({ page }) => {
 	await page.getByTestId('expand-1').click();
 	await expect.poll(() => log(page)).toEqual(['before:1.1:ctrl', 'expand:1', 'expand:1.1', 'changed:1,1.1']);
-	await page.getByTestId('clear-log').click();
+	await clearRecordings(page);
 	await page.getByTestId('collapse-1').click();
 	await expect.poll(() => log(page)).toEqual(['collapse:1', 'changed:1.1']);
 });
@@ -90,7 +92,7 @@ test('expandAll / collapseAll fire only onExpandedChange (no gate, no per-node e
 	// Like web-treeview, expandAll flags leaves expanded too (they are in the set).
 	await expect.poll(() => expanded(page)).toEqual(['1', '1.1', '1.1.1', '1.2', '2', '2.1', '3', '3.1', '4']);
 	expect(await log(page)).toEqual(['changed:1,1.1,1.1.1,1.2,2,2.1,3,3.1,4']);
-	await page.getByTestId('clear-log').click();
+	await clearRecordings(page);
 	await page.getByTestId('collapse-all').click();
 	await expect.poll(() => log(page)).toEqual(['changed:']);
 });
@@ -110,13 +112,14 @@ test('assigning bind:expandedPaths replaces the expanded state silently', async 
 test('accordion collapses the expanded sibling and fires collapse for it', async ({ page }) => {
 	await page.getByTestId('accordion').click();
 	await toggle(page, '1').click();
-	await page.getByTestId('clear-log').click();
+	await clearRecordings(page);
 	await toggle(page, '2').click();
 	await expect.poll(() => log(page)).toEqual(['before:2:ctrl', 'collapse:1', 'expand:2', 'changed:2']);
 });
 
+/** The focus / nodes-change calls' lines, in order (kept apart so the expand assertions stay exact). */
 async function log2(page: Page): Promise<string[]> {
-	return JSON.parse((await page.getByTestId('log2').textContent()) || '[]');
+	return (await getRecordedCalls<string[]>(page)).filter((call) => !EXPAND_CALLS.includes(call.name)).flatMap((call) => call.args);
 }
 
 test('onFocusChange: focusNode / clearFocus fire, isSilent does not, same node does not repeat', async ({ page }) => {

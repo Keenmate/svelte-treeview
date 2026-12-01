@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged } from './fixtures';
+import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
 
 /**
  * Context-menu model (web-treeview parity) on /test/menu-actions: built-in action names with
@@ -8,8 +8,9 @@ import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 const PAGE = '/test/menu-actions';
 
+/** Every recorded call's lines, in the order they happened. */
 async function log(page: Page): Promise<string[]> {
-	return JSON.parse((await page.getByTestId('log').textContent()) || '[]');
+	return (await getRecordedCalls<string[]>(page)).flatMap((call) => call.args);
 }
 async function expanded(page: Page): Promise<string[]> {
 	return JSON.parse((await page.getByTestId('expanded').textContent()) || '[]');

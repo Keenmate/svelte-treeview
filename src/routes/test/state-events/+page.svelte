@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { recordCall } from '../recorders.js';
 	// Deterministic fixture for the state-change callbacks (web-treeview parity):
 	//   - expandedPaths (bindable) / onNodeExpand / onNodeCollapse / onExpandedChange
 	//   - beforeExpandCallback (sync veto + async lazy load with the loading state)
@@ -22,18 +23,12 @@
 
 	let treeRef: Tree<Item>;
 	let expanded = $state<Set<string>>(new Set());
-	let log = $state<string[]>([]);
-	// focus / nodes-change log (separate so the expand assertions stay exact)
-	let log2 = $state<string[]>([]);
 	let isAccordion = $state(false);
 	let releaseLazy: ((v: boolean) => void) | null = null;
 
-	function push(entry: string) {
-		log = [...log, entry];
-	}
-
-	function beforeExpand(ctx: { path: string; node: LTreeNode<Item> | null; controller: unknown }) {
-		push(`before:${ctx.path}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`);
+	type ExpandCtx = { path: string; node: LTreeNode<Item> | null; controller: unknown };
+	const beforeExpand = recordCall('beforeExpandCallback', (ctx: ExpandCtx) => [`before:${ctx.path}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`], gate);
+	function gate(ctx: ExpandCtx): false | void | Promise<boolean> {
 		if (ctx.path === '3') return false;
 		if (ctx.path === '4') {
 			return new Promise<boolean>((resolve) => {
@@ -63,7 +58,6 @@
 		<button data-testid="release-lazy" onclick={() => releaseLazy?.(true)}>release lazy</button>
 		<button data-testid="reject-lazy" onclick={() => releaseLazy?.(false)}>reject lazy</button>
 		<button data-testid="accordion" onclick={() => (isAccordion = !isAccordion)}>accordion</button>
-		<button data-testid="clear-log" onclick={() => ((log = []), (log2 = []))}>clear</button>
 		<button data-testid="focus-2" onclick={() => treeRef.focusNode('2')}>focusNode('2')</button>
 		<button data-testid="focus-1-silent" onclick={() => treeRef.focusNode('1', { isSilent: true })}>focusNode('1', silent)</button>
 		<button data-testid="clear-focus" onclick={() => treeRef.clearFocus()}>clearFocus</button>
@@ -75,8 +69,6 @@
 		<button data-testid="batch" onclick={() => { treeRef.addNode('', { id: 98, path: '9', name: 'Root9' } as Item); treeRef.removeNode('3'); }}>add + remove</button>
 		<button data-testid="sort-all" onclick={() => treeRef.sortAll()}>sortAll</button>
 	</div>
-	<pre data-testid="log">{JSON.stringify(log)}</pre>
-	<pre data-testid="log2">{JSON.stringify(log2)}</pre>
 	<pre data-testid="expanded">{JSON.stringify([...expanded].sort())}</pre>
 
 	<div data-testid="tree">
@@ -91,11 +83,11 @@
 			expandLevel={0}
 			shouldExpandAsAccordion={isAccordion}
 			beforeExpandCallback={beforeExpand}
-			onNodeExpand={(ctx) => push(`expand:${ctx.path}`)}
-			onNodeCollapse={(ctx) => push(`collapse:${ctx.path}`)}
-			onExpandedChange={(ctx) => push(`changed:${[...ctx.paths].sort().join(',')}`)}
-			onFocusChange={(ctx) => (log2 = [...log2, `focus:${ctx.focusedNode?.path ?? 'null'}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`])}
-			onNodesChange={(ctx) => (log2 = [...log2, `tree:${ctx.controller ? 'ctrl' : 'no-ctrl'}`])}
+			onNodeExpand={recordCall('onNodeExpand', (ctx: { path: string }) => [`expand:${ctx.path}`])}
+			onNodeCollapse={recordCall('onNodeCollapse', (ctx: { path: string }) => [`collapse:${ctx.path}`])}
+			onExpandedChange={recordCall('onExpandedChange', (ctx: { paths: Iterable<string> }) => [`changed:${[...ctx.paths].sort().join(',')}`])}
+			onFocusChange={recordCall('onFocusChange', (ctx: { focusedNode: LTreeNode<Item> | null; controller?: unknown }) => [`focus:${ctx.focusedNode?.path ?? 'null'}:${ctx.controller ? 'ctrl' : 'no-ctrl'}`])}
+			onNodesChange={recordCall('onNodesChange', (ctx: { controller?: unknown }) => [`tree:${ctx.controller ? 'ctrl' : 'no-ctrl'}`])}
 		/>
 	</div>
 </main>

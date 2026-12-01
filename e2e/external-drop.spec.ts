@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtures';
 
 /**
  * isExternalDropEnabled (/test/external-drop; web-treeview has the same spec): native drops from
@@ -11,7 +11,8 @@ const PAGE = '/test/external-drop';
 const tree = (page: Page) => page.getByTestId('tree').locator('.stv__container').first();
 const row = (page: Page, path: string) =>
 	tree(page).locator(`.stv__node[data-tree-path="${path}"] > .stv__node-row .stv__node-content`).first();
-const drops = async (page: Page) => JSON.parse((await page.getByTestId('drops').textContent()) || '[]');
+/** Every drop the page recorded (onExternalDrop on either tree), in order. */
+const drops = async (page: Page) => (await getRecordedCalls(page, 'onExternalDrop')).map((call) => call.args[0]);
 
 type Payload = { text?: string; uri?: string; file?: { name: string; body: string } };
 

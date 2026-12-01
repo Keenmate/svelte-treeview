@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * isDisabled / isReadonly on /test/disabled-readonly — the same scenarios as web-treeview's
@@ -23,7 +23,8 @@ const container = (page: Page) => page.locator('.stv__container');
 const row = (page: Page, path: string) => page.locator(`.stv__node[data-tree-path="${path}"]`);
 const content = (page: Page, path: string) => row(page, path).locator('.stv__node-content');
 const box = (page: Page, path: string) => row(page, path).locator('.stv__checkbox');
-const lines = async (page: Page): Promise<string[]> => JSON.parse((await page.getByTestId('log').textContent()) || '[]');
+/** Every recorded call's line, in order. */
+const lines = async (page: Page): Promise<string[]> => (await getRecordedCalls<string[]>(page)).flatMap((call) => call.args);
 const set = (page: Page, key: 'Disabled' | 'Readonly', value: boolean) =>
 	page.evaluate(([k, v]) => (window as any).fixture[`set${k}`](v), [key, value] as const);
 const isContainerFocused = (page: Page) =>

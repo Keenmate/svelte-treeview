@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E that asserts the EXACT context object each clipboard callback receives on
@@ -37,9 +37,9 @@ async function clickB(page: Page, name: string) {
 	await nodeB(page, name).click();
 	await treeB(page).focus();
 }
-async function readLog(page: Page, testid: string): Promise<any[]> {
-	const txt = await page.getByTestId(testid).textContent();
-	return JSON.parse(txt || '[]');
+/** What the page's call recorder for `name` received, call by call. */
+async function readCalls(page: Page, name: string): Promise<any[]> {
+	return (await getRecordedCalls(page, name)).map((call) => call.args[0]);
 }
 const sorted = (a: string[]) => [...a].sort();
 
@@ -48,7 +48,7 @@ test.describe('Clipboard callback contexts', () => {
 		await page.goto(PAGE);
 		await page.waitForLoadState('networkidle');
 		await page.locator('h1').first().waitFor();
-		await page.getByTestId('clear').click();
+		await clearRecordings(page);
 	});
 
 	test('nodeOutputTransformationCallback: phase output, target+position null, live source', async ({
@@ -57,7 +57,7 @@ test.describe('Clipboard callback contexts', () => {
 		await clickA(page, 'A1'); // path 1.1
 		await page.keyboard.press('Control+c');
 
-		const copy = await readLog(page, 'copy-ctx');
+		const copy = await readCalls(page, 'nodeOutputTransformationCallback');
 		expect(copy).toHaveLength(1);
 		const c = copy[0];
 		expect(c.operation).toBe('copy');
@@ -72,7 +72,7 @@ test.describe('Clipboard callback contexts', () => {
 		expect(sorted(c.source.siblings)).toEqual(['1.1', '1.2']);
 
 		// beforeCopy fired alongside with resolved nodes.
-		const bc = await readLog(page, 'before-copy-ctx');
+		const bc = await readCalls(page, 'beforeCopyCallback');
 		expect(bc).toEqual([{ operation: 'copy', paths: ['1.1'], nodes: ['1.1'] }]);
 	});
 
@@ -82,11 +82,11 @@ test.describe('Clipboard callback contexts', () => {
 		await clickA(page, 'A1');
 		await page.keyboard.press('Control+x');
 
-		const copy = await readLog(page, 'copy-ctx');
+		const copy = await readCalls(page, 'nodeOutputTransformationCallback');
 		expect(copy[0].operation).toBe('cut');
 		expect(copy[0].phase).toBe('output');
 
-		const bcut = await readLog(page, 'before-cut-ctx');
+		const bcut = await readCalls(page, 'beforeCutCallback');
 		expect(bcut).toEqual([{ operation: 'cut', paths: ['1.1'], nodes: ['1.1'] }]);
 	});
 
@@ -98,7 +98,7 @@ test.describe('Clipboard callback contexts', () => {
 		await clickA(page, 'B'); // folder path 2 (children: 2.1)
 		await page.keyboard.press('Control+v');
 
-		const paste = await readLog(page, 'paste-ctx');
+		const paste = await readCalls(page, 'nodeInputTransformationCallback');
 		expect(paste).toHaveLength(1);
 		const p = paste[0];
 		expect(p.phase).toBe('input');
@@ -114,7 +114,7 @@ test.describe('Clipboard callback contexts', () => {
 		expect(sorted(p.target.siblings)).toEqual(['1', '2']); // B's siblings = top-level
 		expect(sorted(p.target.childrenOfNode)).toEqual(['2.1']); // child-paste landing set
 
-		const bp = await readLog(page, 'before-paste-ctx');
+		const bp = await readCalls(page, 'beforePasteCallback');
 		expect(bp).toEqual([{ operation: 'copy', target: { path: '2', node: '2' }, entries: ['1.1'] }]);
 	});
 
@@ -127,7 +127,7 @@ test.describe('Clipboard callback contexts', () => {
 		await clickA(page, 'A2'); // anchor 1.2
 		await page.keyboard.press('Control+v');
 
-		const p = (await readLog(page, 'paste-ctx'))[0];
+		const p = (await readCalls(page, 'nodeInputTransformationCallback'))[0];
 		expect(p.position).toBe('after');
 		expect(p.target.node).toBe('1.2');
 		expect(p.target.parent).toBe('1'); // A2's parent
@@ -143,7 +143,7 @@ test.describe('Clipboard callback contexts', () => {
 		await treeA(page).focus(); // checking the box stole focus — route the key back to the tree
 		await page.keyboard.press('Control+v');
 
-		const p = (await readLog(page, 'paste-ctx'))[0];
+		const p = (await readCalls(page, 'nodeInputTransformationCallback'))[0];
 		expect(p.position).toBe('child');
 		expect(p.target.path).toBe('');
 		expect(p.target.node).toBeNull();
@@ -159,7 +159,7 @@ test.describe('Clipboard callback contexts', () => {
 		await page.keyboard.press('Control+c');
 
 		// output phase snapshots root + both descendants, all phase output, index 0
-		const copy = await readLog(page, 'copy-ctx');
+		const copy = await readCalls(page, 'nodeOutputTransformationCallback');
 		expect(copy).toHaveLength(3);
 		expect(copy.every((e) => e.phase === 'output' && e.rootIndex === 0)).toBe(true);
 		expect(copy.filter((e) => e.isRoot).map((e) => e.dataName)).toEqual(['A']);
@@ -168,7 +168,7 @@ test.describe('Clipboard callback contexts', () => {
 		await clickA(page, 'B');
 		await page.keyboard.press('Control+v');
 
-		const paste = await readLog(page, 'paste-ctx');
+		const paste = await readCalls(page, 'nodeInputTransformationCallback');
 		expect(paste).toHaveLength(3);
 		const root = paste.find((e) => e.isRoot);
 		expect(root.dataName).toBe('A');
@@ -189,7 +189,7 @@ test.describe('Clipboard callback contexts', () => {
 	}) => {
 		await clickA(page, 'A2'); // leaf 1.2
 		await page.keyboard.press('Delete');
-		const bd = await readLog(page, 'before-delete-ctx');
+		const bd = await readCalls(page, 'beforeDeleteCallback');
 		expect(bd).toEqual([{ paths: ['1.2'], nodes: ['1.2'] }]);
 	});
 
@@ -198,7 +198,7 @@ test.describe('Clipboard callback contexts', () => {
 		await ctrlClickA(page, 'A2'); // highlight {1.1,1.2}, focus 1.2
 		await page.keyboard.press('Control+c');
 
-		const kd = await readLog(page, 'keydown-ctx');
+		const kd = await readCalls(page, 'beforeKeydownCallback');
 		const last = kd[kd.length - 1];
 		expect(last.key).toBe('c');
 		expect(last.ctrl).toBe(true);
@@ -214,7 +214,7 @@ test.describe('Clipboard callback contexts', () => {
 		await clickB(page, 'T'); // paste into tree B (treeId treeB), path 1
 		await page.keyboard.press('Control+v');
 
-		const p = (await readLog(page, 'paste-ctx'))[0];
+		const p = (await readCalls(page, 'nodeInputTransformationCallback'))[0];
 		expect(p.phase).toBe('input');
 		// cross-tree: the source node is gone from this tree's perspective
 		expect(p.source.path).toBe('1.1'); // path is still carried
