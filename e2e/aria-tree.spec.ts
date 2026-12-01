@@ -58,7 +58,7 @@ test.describe('ARIA tree', () => {
 		await expect(container(page, 'multi')).toHaveAttribute('aria-multiselectable', 'true');
 		await expect(container(page, 'multi')).toHaveAttribute('aria-label', 'Food');
 		// A labels change applies live.
-		await page.evaluate(() => (window as any).__setTreeLabels({ 'ariaLabels.tree': 'Pantry' }));
+		await page.evaluate(() => (window as any).fixture.setTreeLabels({ 'ariaLabels.tree': 'Pantry' }));
 		await expect(container(page, 'tree')).toHaveAttribute('aria-label', 'Pantry');
 	});
 
@@ -83,14 +83,14 @@ test.describe('ARIA tree', () => {
 		await expect(banana).not.toHaveAttribute('aria-checked', /.*/);
 
 		await expect(banana).toHaveAttribute('aria-selected', 'false');
-		await page.evaluate(() => (window as any).__trees.tree.selectNode('1.2'));
+		await page.evaluate(() => (window as any).fixture.trees.tree.selectNode('1.2'));
 		await expect(banana).toHaveAttribute('aria-selected', 'true');
-		await page.evaluate(() => (window as any).__trees.tree.selectNode('3'));
+		await page.evaluate(() => (window as any).fixture.trees.tree.selectNode('3'));
 		await expect(banana).toHaveAttribute('aria-selected', 'false');
 		await expect(leaf).toHaveAttribute('aria-selected', 'true');
 
 		// Collapsing updates aria-expanded; the hidden children leave the DOM.
-		await page.evaluate(() => (window as any).__trees.tree.collapseNodes('1'));
+		await page.evaluate(() => (window as any).fixture.trees.tree.collapseNodes('1'));
 		await expect(fruit).toHaveAttribute('aria-expanded', 'false');
 		await expect(nodeByPath(t, '1.2')).toHaveCount(0);
 	});
@@ -168,7 +168,7 @@ test.describe('ARIA tree', () => {
 		const t = page.locator('#tree');
 		// Copy Banana (id 12) into Veg — no transform, so the copy keeps node id 12.
 		const result = await page.evaluate(async () => {
-			const tree = (window as any).__trees.tree;
+			const tree = (window as any).fixture.trees.tree;
 			tree.copyNodes(['1.2']);
 			const r = await tree.pasteNodes('2');
 			return r.success ? null : r.error ?? 'failed';
@@ -197,7 +197,7 @@ test.describe('ARIA tree', () => {
 
 test.describe('announcements', () => {
 	const search = (page: Page, id: string, term: string) =>
-		page.evaluate(([i, t]) => (window as any).__search(i, t), [id, term]);
+		page.evaluate(([i, t]) => (window as any).fixture.search(i, t), [id, term]);
 
 	test('a settled search says the match count; no match says "No results found"', async ({ page }) => {
 		await expect(nodeByPath(page.locator('#ann'), '1.1')).toBeVisible();
@@ -210,12 +210,12 @@ test.describe('announcements', () => {
 	});
 
 	test('labels read the spot context ({ctx.*}); translateCallback gets it as params.ctx', async ({ page }) => {
-		await page.evaluate(() => (window as any).__setAnnLabels({ 'ariaLabels.searchResults': '{ctx.searchTerm}: {ctx.count}' }));
+		await page.evaluate(() => (window as any).fixture.setAnnLabels({ 'ariaLabels.searchResults': '{ctx.searchTerm}: {ctx.count}' }));
 		await search(page, 'ann', 'Ap');
 		await expect(region(page)).toHaveText('Ap: 2');
 		await page.evaluate(() => {
-			(window as any).__setAnnLabels({});
-			(window as any).__setAnnTranslate(({ key, params }: any) =>
+			(window as any).fixture.setAnnLabels({});
+			(window as any).fixture.setAnnTranslate(({ key, params }: any) =>
 				key === 'svelte-treeview.ariaLabels.searchResults'
 					? `${params.ctx.count === 1 ? 'one' : 'many'} (${params.ctx.searchTerm})`
 					: null

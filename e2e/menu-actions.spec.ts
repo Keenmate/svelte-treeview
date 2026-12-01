@@ -177,7 +177,7 @@ test('a lazy submenu shows the loading row (messages.loading) until getChildrenC
 	await menuItem(page, 'Lazy').hover();
 	const loading = page.locator('.km-menu--submenu .km-menu__loading');
 	await expect(loading).toHaveText('Loading…');
-	await page.evaluate(() => (window as any).__resolveLazy());
+	await page.evaluate(() => (window as any).fixture.resolveLazy());
 	await expect(page.locator('.km-menu--submenu .km-menu__item', { hasText: 'Loaded item' })).toBeVisible();
 	await expect(loading).toHaveCount(0);
 });

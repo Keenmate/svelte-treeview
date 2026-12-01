@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
@@ -37,7 +38,7 @@
 	let pinnedLog = $state<string[]>([]);
 	let onTree: Tree<Item> | undefined = $state();
 	$effect(() => {
-		(window as any).__onTree = onTree;
+		ensureFixtureHooks().onTree = onTree;
 	});
 	// Collapse half: onNodeCollapse fires only after the rows animated out;
 	// `await collapseNodes()` settles after it too.

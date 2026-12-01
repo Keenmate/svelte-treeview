@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// shouldHighlightOnPageDrag (= web-treeview's test/highlight-on-page-drag.html). "armed" turns drop-active on
 	// any node drag; "plain" is not opted in; "locked" opts in but has dragDropMode="none" (never
 	// armed); "readonly" opts in but is read-only. Targeted by e2e/highlight-on-page-drag.spec.ts.
@@ -15,7 +16,7 @@
 	let isDropActiveOptIn = $state(true);
 
 	if (typeof window !== 'undefined') {
-		(window as any).__setHighlightOnPageDrag = (v: boolean) => (isDropActiveOptIn = v);
+		ensureFixtureHooks().setHighlightOnPageDrag = (v: boolean) => (isDropActiveOptIn = v);
 	}
 </script>
 

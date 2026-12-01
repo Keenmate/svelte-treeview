@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
@@ -38,8 +39,8 @@
 	}
 
 	$effect(() => {
-		(window as any).__echo = echoTree;
-		(window as any).__echoNodes = () => echoNodes.map((n) => n.name);
+		ensureFixtureHooks().echo = echoTree;
+		ensureFixtureHooks().echoNodes = () => echoNodes.map((n) => n.name);
 	});
 </script>
 

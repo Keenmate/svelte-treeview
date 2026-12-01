@@ -25,7 +25,7 @@ const content = (page: Page, path: string) => row(page, path).locator('.stv__nod
 const box = (page: Page, path: string) => row(page, path).locator('.stv__checkbox');
 const lines = async (page: Page): Promise<string[]> => JSON.parse((await page.getByTestId('log').textContent()) || '[]');
 const set = (page: Page, key: 'Disabled' | 'Readonly', value: boolean) =>
-	page.evaluate(([k, v]) => (window as any)[`__set${k}`](v), [key, value] as const);
+	page.evaluate(([k, v]) => (window as any).fixture[`set${k}`](v), [key, value] as const);
 const isContainerFocused = (page: Page) =>
 	page.evaluate(() => document.activeElement?.classList.contains('stv__container') ?? false);
 const opacity = (page: Page) => container(page).evaluate((el) => Number(getComputedStyle(el).opacity));
@@ -89,7 +89,7 @@ test.describe('disabled', () => {
 
 	test('keyboard does nothing (navigation, Space, Delete, Ctrl+X)', async ({ page }) => {
 		await load(page, 'disabled');
-		await page.evaluate(() => (window as any).__tree().focusNode('1.1', { isSilent: true }));
+		await page.evaluate(() => (window as any).fixture.tree().focusNode('1.1', { isSilent: true }));
 		for (const key of ['ArrowDown', ' ', 'Enter', 'Delete']) await keyOnContainer(page, key);
 		await keyOnContainer(page, 'x', { ctrlKey: true });
 		await expect(box(page, '1.1')).not.toBeChecked();
@@ -116,7 +116,7 @@ test.describe('disabled', () => {
 	test('calls from code still work', async ({ page }) => {
 		await load(page, 'disabled');
 		await page.evaluate(() => {
-			const t = (window as any).__tree();
+			const t = (window as any).fixture.tree();
 			t.checkNode('1.1');
 			t.expandAll();
 		});
@@ -204,7 +204,7 @@ test.describe('readonly', () => {
 	test('calls from code still work', async ({ page }) => {
 		await load(page, 'readonly');
 		await page.evaluate(() => {
-			const t = (window as any).__tree();
+			const t = (window as any).fixture.tree();
 			t.checkNode('1.1');
 			t.removeNode('3');
 		});

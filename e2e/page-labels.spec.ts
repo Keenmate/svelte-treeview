@@ -99,7 +99,7 @@ test("the tree's own translateCallback beats the page-wide one; null passes on",
 	await expect(emptyText(page, 'empty')).toHaveText('page:svelte-treeview.messages.noData');
 	// The own callback answering null for every key → the page-wide callback decides.
 	await page.evaluate(() => {
-		const trees = (window as unknown as { __labelTrees: { translate: { update(u: object): void } } }).__labelTrees;
+		const trees = (window as unknown as { fixture: { labelTrees: { translate: { update(u: object): void } } } }).fixture.labelTrees;
 		trees.translate.update({ translateCallback: () => null });
 	});
 	await expect(emptyText(page, 'translate')).toHaveText('page:svelte-treeview.messages.noData');
@@ -117,7 +117,7 @@ test('a locale assigned before the tree loads is adopted', async ({ page }) => {
 
 test('a live labels change re-renders the rows (the prop path)', async ({ page }) => {
 	await page.evaluate(() => {
-		const trees = (window as unknown as { __labelTrees: { noDisplay: { update(u: object): void } } }).__labelTrees;
+		const trees = (window as unknown as { fixture: { labelTrees: { noDisplay: { update(u: object): void } } } }).fixture.labelTrees;
 		trees.noDisplay.update({ labels: { 'labels.noDisplayValue': 'PROP' } });
 	});
 	await expect(scenario(page, 'no-display').locator('.stv__node-label')).toHaveText('PROP');

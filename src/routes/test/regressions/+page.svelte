@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// Regression fixture for the 2026-11-19 review fixes (docs/REVIEW-2026-11-19.md — the ids
 	// R1… / B1… are that report's). Targeted by e2e/regressions.spec.ts, which drives the trees
-	// through window.__main / __snippet / __input (the Tree instance exports) + a few setters.
+	// through window.fixture.main / .snippet / .input (the Tree instance exports) + a few setters.
 	import Tree from '$lib/components/Tree.svelte';
 	import ContextMenuItem from '$lib/components/ContextMenuItem.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
@@ -45,21 +46,21 @@
 	]);
 
 	$effect(() => {
-		const w = window as any;
-		w.__main = main;
-		w.__snippet = snippetTree;
-		w.__input = inputTree;
-		w.__setSearch = (v: string) => (searchTerm = v);
-		w.__setExpanded = (v: string[]) => (expandedPaths = new Set(v));
-		w.__nodes = () => nodes;
-		w.__holeNodes = () => holeNodes;
-		w.__setToggleExtra = (v: string[]) => (toggleExtra = v);
-		w.__setFocused = (path: string | null) => (focusedNode = path ? main.getNodeByPath(path) : null);
-		w.__focusedPath = () => focusedNode?.path ?? null;
-		w.__selected = () => [...selectedPaths].sort();
-		w.__checked = () => [...checkedPaths].sort();
-		w.__setNodes = (v: Item[]) => (nodes = v);
-		w.__setDisplayMember = (v: string) => (displayMember = v);
+		const w = ensureFixtureHooks();
+		w.main = main;
+		w.snippet = snippetTree;
+		w.input = inputTree;
+		w.setSearch = (v: string) => (searchTerm = v);
+		w.setExpanded = (v: string[]) => (expandedPaths = new Set(v));
+		w.nodes = () => nodes;
+		w.holeNodes = () => holeNodes;
+		w.setToggleExtra = (v: string[]) => (toggleExtra = v);
+		w.setFocused = (path: string | null) => (focusedNode = path ? main.getNodeByPath(path) : null);
+		w.focusedPath = () => focusedNode?.path ?? null;
+		w.selected = () => [...selectedPaths].sort();
+		w.checked = () => [...checkedPaths].sort();
+		w.setNodes = (v: Item[]) => (nodes = v);
+		w.setDisplayMember = (v: string) => (displayMember = v);
 	});
 </script>
 

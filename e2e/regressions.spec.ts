@@ -14,12 +14,12 @@ const row = (page: Page, path: string) => main(page).locator(`.stv__node[data-tr
 const box = (page: Page, path: string) => row(page, path).locator('.stv__checkbox').first();
 const label = (page: Page, path: string) => row(page, path).locator('.stv__node-label').first();
 const call = (page: Page, tree: string, fn: string, ...args: unknown[]) =>
-	page.evaluate(([tree, fn, args]) => (window as any)[tree][fn](...(args as unknown[])), [tree, fn, args] as const);
-const setSearch = (page: Page, term: string) => page.evaluate((t) => (window as any).__setSearch(t), term);
+	page.evaluate(([tree, fn, args]) => (window as any).fixture[tree][fn](...(args as unknown[])), [tree, fn, args] as const);
+const setSearch = (page: Page, term: string) => page.evaluate((t) => (window as any).fixture.setSearch(t), term);
 
 test.beforeEach(async ({ page }) => {
 	await page.goto(PAGE);
-	await page.waitForFunction(() => !!(window as any).__main && !!(window as any).__input);
+	await page.waitForFunction(() => !!(window as any).fixture?.main && !!(window as any).fixture?.input);
 	await expect(row(page, '1.1.1')).toBeVisible();
 });
 
@@ -27,7 +27,7 @@ test.describe('checkbox state', () => {
 	test('R1: uncheckAll clears a [-] branch too', async ({ page }) => {
 		await box(page, '1.1.1').click();
 		await expect(box(page, '1.1')).toHaveClass(/stv__checkbox--indeterminate/);
-		await call(page, '__main', 'uncheckAll');
+		await call(page, 'main', 'uncheckAll');
 		for (const p of ['1', '1.1', '1.1.1']) {
 			await expect(box(page, p), p).not.toHaveClass(/stv__checkbox--indeterminate/);
 			await expect(box(page, p), p).not.toBeChecked();
@@ -38,20 +38,20 @@ test.describe('checkbox state', () => {
 test.describe('checkbox state (2)', () => {
 	test('B21: a path beforeCheckboxToggleCallback ADDS also re-derives its parents', async ({ page }) => {
 		// Clicking Gamma also checks Zeta (2.1) — Epsilon's only child, so Epsilon must follow.
-		await page.evaluate(() => (window as any).__setToggleExtra(['2.1']));
+		await page.evaluate(() => (window as any).fixture.setToggleExtra(['2.1']));
 		await box(page, '1.1.1').click();
 		await expect(box(page, '2.1')).toBeChecked();
 		await expect(box(page, '2')).toBeChecked();
 		await expect(box(page, '1.1')).toHaveClass(/stv__checkbox--indeterminate/);
-		const checked = await page.evaluate(() => [...(window as any).__main.getCheckedNodes()].map((n: any) => n.path).sort());
+		const checked = await page.evaluate(() => [...(window as any).fixture.main.getCheckedNodes()].map((n: any) => n.path).sort());
 		expect(checked).toEqual(['1.1.1', '2', '2.1']);
 	});
 
 	test('checkNodes on many paths re-derives every branch (one projection)', async ({ page }) => {
-		await call(page, '__main', 'checkNodes', ['1.1.1', '1.1.2', '2.1']);
+		await call(page, 'main', 'checkNodes', ['1.1.1', '1.1.2', '2.1']);
 		for (const p of ['1.1', '2']) await expect(box(page, p), p).toBeChecked();
 		await expect(box(page, '1')).toHaveClass(/stv__checkbox--indeterminate/);
-		await call(page, '__main', 'uncheckNodes', ['1.1.2']);
+		await call(page, 'main', 'uncheckNodes', ['1.1.2']);
 		await expect(box(page, '1.1')).toHaveClass(/stv__checkbox--indeterminate/);
 		await expect(box(page, '2')).toBeChecked();
 	});
@@ -61,21 +61,21 @@ test('B5: assigning bind:focusedNode moves the focus visual to the new row', asy
 	const focused = (path: string) => row(page, path).locator('.stv__node-content').first();
 	await label(page, '1.1.1').click();
 	await expect(focused('1.1.1')).toHaveClass(/stv__node-content--focused/);
-	await page.evaluate(() => (window as any).__setFocused('2'));
+	await page.evaluate(() => (window as any).fixture.setFocused('2'));
 	await expect(focused('2')).toHaveClass(/stv__node-content--focused/);
 	await expect(focused('1.1.1')).not.toHaveClass(/stv__node-content--focused/);
-	expect(await page.evaluate(() => (window as any).__focusedPath())).toBe('2');
+	expect(await page.evaluate(() => (window as any).fixture.focusedPath())).toBe('2');
 });
 
 test.describe('B2: state follows a removal / move', () => {
-	const evalMain = (page: Page, fn: string) => page.evaluate((f) => (window as any)[f](), fn);
+	const evalMain = (page: Page, fn: string) => page.evaluate((f) => (window as any).fixture[f](), fn);
 
 	test('a removed checked node leaves checkedPaths and its parent re-derives', async ({ page }) => {
 		await box(page, '1.1.1').click();
 		await expect(box(page, '1.1')).toHaveClass(/stv__checkbox--indeterminate/);
-		await call(page, '__main', 'removeNode', '1.1.1');
+		await call(page, 'main', 'removeNode', '1.1.1');
 		await expect(row(page, '1.1.1')).toHaveCount(0);
-		expect(await evalMain(page, '__checked')).toEqual([]);
+		expect(await evalMain(page, 'checked')).toEqual([]);
 		for (const p of ['1', '1.1']) {
 			await expect(box(page, p), p).not.toHaveClass(/stv__checkbox--indeterminate/);
 			await expect(box(page, p), p).not.toBeChecked();
@@ -84,35 +84,35 @@ test.describe('B2: state follows a removal / move', () => {
 
 	test('removing the only unchecked sibling makes the parent checked', async ({ page }) => {
 		await box(page, '1.1.1').click();
-		await call(page, '__main', 'removeNode', '1.1.2');
+		await call(page, 'main', 'removeNode', '1.1.2');
 		await expect(box(page, '1.1')).toBeChecked();
 		await expect(box(page, '1')).toHaveClass(/stv__checkbox--indeterminate/);
-		expect(await evalMain(page, '__checked')).toEqual(['1.1', '1.1.1']);
+		expect(await evalMain(page, 'checked')).toEqual(['1.1', '1.1.1']);
 	});
 
 	test('moveNode re-derives the old and the new parent', async ({ page }) => {
 		await box(page, '1.1.1').click();
-		await call(page, '__main', 'moveNode', '1.1.2', '2', 'child');
+		await call(page, 'main', 'moveNode', '1.1.2', '2', 'child');
 		await expect(box(page, '1.1')).toBeChecked();
 		await expect(box(page, '2')).not.toBeChecked();
 		await expect(box(page, '2')).not.toHaveClass(/stv__checkbox--indeterminate/);
 	});
 
 	test('a removed node leaves the selection and the focus', async ({ page }) => {
-		await call(page, '__main', 'selectNodes', ['1.1.2', '2']);
-		expect(await evalMain(page, '__selected')).toEqual(['1.1.2', '2']);
-		await call(page, '__main', 'focusNode', '1.1.1');
-		await call(page, '__main', 'removeNode', '1.1');
-		await expect.poll(() => evalMain(page, '__selected')).toEqual(['2']);
-		await expect.poll(() => evalMain(page, '__focusedPath')).toBe(null);
+		await call(page, 'main', 'selectNodes', ['1.1.2', '2']);
+		expect(await evalMain(page, 'selected')).toEqual(['1.1.2', '2']);
+		await call(page, 'main', 'focusNode', '1.1.1');
+		await call(page, 'main', 'removeNode', '1.1');
+		await expect.poll(() => evalMain(page, 'selected')).toEqual(['2']);
+		await expect.poll(() => evalMain(page, 'focusedPath')).toBe(null);
 	});
 
 	test('reassigning nodes right after a mutation loads the new data', async ({ page }) => {
 		// Used to be swallowed for one tick (the old _skipInsertArray guard).
 		await page.evaluate(() => {
 			const w = window as any;
-			w.__main.removeNode('2');
-			w.__setNodes([{ id: 50, path: '1', name: 'Fresh' }]);
+			w.fixture.main.removeNode('2');
+			w.fixture.setNodes([{ id: 50, path: '1', name: 'Fresh' }]);
 		});
 		await expect(label(page, '1')).toHaveText('Fresh');
 		await expect(main(page).locator('.stv__node')).toHaveCount(1);
@@ -121,32 +121,32 @@ test.describe('B2: state follows a removal / move', () => {
 
 test.describe('clipboard', () => {
 	test('R2: pasting a 3-level subtree with an id-minting transform keeps the grandchildren', async ({ page }) => {
-		await call(page, '__main', 'copyNodes', ['1']);
-		const result = await call(page, '__main', 'pasteNodes', '2');
+		await call(page, 'main', 'copyNodes', ['1']);
+		const result = await call(page, 'main', 'pasteNodes', '2');
 		expect(result).toMatchObject({ success: true, skipped: 0 });
 		await expect
-			.poll(() => page.evaluate(() => (window as any).__nodes().filter((n: any) => n.name === 'Gamma').length))
+			.poll(() => page.evaluate(() => (window as any).fixture.nodes().filter((n: any) => n.name === 'Gamma').length))
 			.toBe(2);
 		const copies = await page.evaluate(() =>
-			(window as any).__nodes().filter((n: any) => n.id >= 100).map((n: any) => n.name).sort()
+			(window as any).fixture.nodes().filter((n: any) => n.id >= 100).map((n: any) => n.name).sort()
 		);
 		expect(copies).toEqual(['Alpha', 'Beta', 'Delta', 'Eta match', 'Gamma']);
 	});
 
 	test('B12: a before / after paste lands next to the target, roots in source order', async ({ page }) => {
 		const childNames = (path: string) =>
-			page.evaluate((p) => (window as any).__main.getChildren(p).map((n: any) => n.data.name), path);
-		await call(page, '__main', 'update', { isSortingEnabled: false });
-		await call(page, '__main', 'copyNodes', ['1.1.1', '1.1.2']);
-		const before = await call(page, '__main', 'pasteNodes', '1.2', null, 'before');
+			page.evaluate((p) => (window as any).fixture.main.getChildren(p).map((n: any) => n.data.name), path);
+		await call(page, 'main', 'update', { isSortingEnabled: false });
+		await call(page, 'main', 'copyNodes', ['1.1.1', '1.1.2']);
+		const before = await call(page, 'main', 'pasteNodes', '1.2', null, 'before');
 		expect(before).toMatchObject({ success: true, count: 2, skipped: 0 });
 		// Used to be appended to the parent: Beta, Eta match, Gamma, Delta.
 		expect(await childNames('1')).toEqual(['Beta', 'Gamma', 'Delta', 'Eta match']);
 
-		await call(page, '__main', 'pasteNodes', '2.1', null, 'after');
+		await call(page, 'main', 'pasteNodes', '2.1', null, 'after');
 		expect(await childNames('2')).toEqual(['Zeta match', 'Gamma', 'Delta']);
-		await call(page, '__main', 'copyNodes', ['1.2']);
-		await call(page, '__main', 'pasteNodes', '2.1', null, 'after');
+		await call(page, 'main', 'copyNodes', ['1.2']);
+		await call(page, 'main', 'pasteNodes', '2.1', null, 'after');
 		expect(await childNames('2')).toEqual(['Zeta match', 'Eta match', 'Gamma', 'Delta']);
 	});
 });
@@ -156,7 +156,7 @@ test.describe('while filtered', () => {
 		await setSearch(page, 'match');
 		await expect(row(page, '1.1')).toHaveCount(0);
 		await expect(row(page, '2.1')).toBeVisible();
-		await call(page, '__main', 'removeNode', '2.1');
+		await call(page, 'main', 'removeNode', '2.1');
 		await expect(row(page, '2.1')).toHaveCount(0);
 		await setSearch(page, '');
 		await expect(row(page, '1.1')).toBeVisible();
@@ -175,7 +175,7 @@ test.describe('while filtered', () => {
 });
 
 test('R4: assigning expandedPaths updates the expand arrow of a still-visible row', async ({ page }) => {
-	await page.evaluate(() => (window as any).__setExpanded(['2']));
+	await page.evaluate(() => (window as any).fixture.setExpanded(['2']));
 	await expect(row(page, '1.1')).toHaveCount(0);
 	await expect(row(page, '1').locator('.stv__toggle-icon--expanded')).toHaveCount(0);
 	await expect(row(page, '2').locator('.stv__toggle-icon--expanded')).toHaveCount(1);
@@ -211,7 +211,7 @@ test.describe('context menu', () => {
 });
 
 test('B1: onNodeDelete reports the removed paths when one in the middle fails', async ({ page }) => {
-	const result = await call(page, '__main', 'deleteNodes', ['1.2', '9.9', '2.1']);
+	const result = await call(page, 'main', 'deleteNodes', ['1.2', '9.9', '2.1']);
 	expect(result).toEqual({ removed: 2, blocked: 1 });
 	await expect(page.getByTestId('deleted')).toHaveText('1.2,2.1');
 });
@@ -221,7 +221,7 @@ test('B13: search works without requestIdleCallback (Safari)', async ({ page }) 
 		delete (window as any).requestIdleCallback;
 	});
 	await page.goto(PAGE);
-	await page.waitForFunction(() => !!(window as any).__main);
+	await page.waitForFunction(() => !!(window as any).fixture?.main);
 	expect(await page.evaluate(() => typeof (window as any).requestIdleCallback)).toBe('undefined');
 	await setSearch(page, 'zeta');
 	await expect(row(page, '2.1')).toBeVisible();
@@ -287,7 +287,7 @@ test('one-entry drag manifest still leaves its hole behind (beforeDragStartCallb
 	await expect
 		.poll(() =>
 			page.evaluate(() =>
-				Object.fromEntries((window as any).__holeNodes().map((n: any) => [n.name, n.path]))
+				Object.fromEntries((window as any).fixture.holeNodes().map((n: any) => [n.name, n.path]))
 			)
 		)
 		// Solo moved under Target; Key stayed at the root (segment '1' was still taken → its id).
@@ -298,21 +298,21 @@ test.describe('props after init (§3.1)', () => {
 	test('B17: a member prop changed by the parent re-inserts the data, state kept', async ({ page }) => {
 		await box(page, '2.1').click();
 		await label(page, '1.1.1').click();
-		await call(page, '__main', 'collapseNodes', '2');
+		await call(page, 'main', 'collapseNodes', '2');
 		await expect(row(page, '2.1')).toHaveCount(0);
 
-		await page.evaluate(() => (window as any).__setDisplayMember('path'));
+		await page.evaluate(() => (window as any).fixture.setDisplayMember('path'));
 		await expect(label(page, '1.1.1')).toHaveText('1.1.1');
 		// Expansion, selection and checks follow the re-inserted nodes by path.
 		await expect(row(page, '2.1')).toHaveCount(0);
 		await expect(row(page, '1.1.1').locator('.stv__node-content')).toHaveClass(/stv__node-content--selected/);
-		expect(await page.evaluate(() => (window as any).__checked())).toEqual(['2', '2.1']);
+		expect(await page.evaluate(() => (window as any).fixture.checked())).toEqual(['2', '2.1']);
 		await expect(box(page, '2')).toBeChecked();
 	});
 
 	test('B17: update() applies a get*Callback mapping and expandLevel (used to do nothing)', async ({ page }) => {
 		await page.evaluate(() =>
-			(window as any).__main.update({
+			(window as any).fixture.main.update({
 				// The member wins over the callback — clear it in the same update.
 				displayValueMember: null,
 				getDisplayValueCallback: ({ node }: any) => String(node.data.name).toUpperCase()
@@ -321,7 +321,7 @@ test.describe('props after init (§3.1)', () => {
 		await expect(label(page, '1.1.1')).toHaveText('GAMMA');
 
 		// expandLevel re-seeds the expansion: level 1 open, everything deeper closed.
-		await call(page, '__main', 'update', { expandLevel: 1 });
+		await call(page, 'main', 'update', { expandLevel: 1 });
 		await expect(row(page, '1.1')).toBeVisible();
 		await expect(row(page, '1.1.1')).toHaveCount(0);
 	});
@@ -331,12 +331,12 @@ test.describe('props after init (§3.1)', () => {
 		page.on('console', (msg) => {
 			if (msg.type() === 'warning') warnings.push(msg.text());
 		});
-		await call(page, '__main', 'update', { treeId: 'renamed' });
-		expect(await page.evaluate(() => (window as any).__main.getNodeByPath('1').treeId)).toBe('main');
+		await call(page, 'main', 'update', { treeId: 'renamed' });
+		expect(await page.evaluate(() => (window as any).fixture.main.getNodeByPath('1').treeId)).toBe('main');
 		await expect.poll(() => warnings.some((w) => w.includes('treeId is init-only'))).toBe(true);
 		// Same-tree drag/clipboard still resolve the tree by its id.
-		await call(page, '__main', 'copyNodes', ['2.1']);
-		expect(await call(page, '__main', 'pasteNodes', '1')).toMatchObject({ success: true, count: 1 });
+		await call(page, 'main', 'copyNodes', ['2.1']);
+		expect(await call(page, 'main', 'pasteNodes', '1')).toMatchObject({ success: true, count: 1 });
 	});
 });
 
@@ -352,7 +352,7 @@ test.describe('before*Callback runner (REVIEW §4)', () => {
 			if (m.type() === 'error') errors.push(m.text());
 		});
 		const result = await page.evaluate(() => {
-			const t = (window as any).__main;
+			const t = (window as any).fixture.main;
 			t.update({
 				beforeDeleteCallback: () => {
 					throw new Error('guard crashed');
@@ -367,7 +367,7 @@ test.describe('before*Callback runner (REVIEW §4)', () => {
 });
 
 test.describe('selection = core createSelection (REVIEW §4)', () => {
-	const selected = (page: Page) => page.evaluate(() => (window as any).__selected());
+	const selected = (page: Page) => page.evaluate(() => (window as any).fixture.selected());
 
 	test('Ctrl+Shift+click ADDS the anchor…node range (it used to toggle one node)', async ({ page }) => {
 		// Visible order: 1, 1.1, 1.1.1, 1.1.2, 1.2, 2, 2.1
@@ -378,12 +378,12 @@ test.describe('selection = core createSelection (REVIEW §4)', () => {
 	});
 
 	test('single mode holds one node whatever writes it (selectNodes / selectAll / toggle)', async ({ page }) => {
-		await call(page, '__main', 'update', { selectionMode: 'single' });
-		await call(page, '__main', 'selectNodes', ['1.1.2', '2']);
+		await call(page, 'main', 'update', { selectionMode: 'single' });
+		await call(page, 'main', 'selectNodes', ['1.1.2', '2']);
 		await expect.poll(() => selected(page)).toEqual(['1.1.2']);
-		await call(page, '__main', 'selectAll');
+		await call(page, 'main', 'selectAll');
 		await expect.poll(() => selected(page)).toEqual(['1.1.2']);
-		await call(page, '__main', 'selectNode', '2', 'toggle');
+		await call(page, 'main', 'selectNode', '2', 'toggle');
 		await expect.poll(() => selected(page)).toEqual(['2']);
 	});
 });

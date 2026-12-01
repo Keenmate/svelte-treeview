@@ -134,7 +134,7 @@ test('call order is kept: collapseAll(); expandNodes(x) in one tick ends as it w
 	await page.getByTestId('expand-all').click();
 	await expect.poll(() => opening(page, 'on'), { timeout: 3000 }).toEqual([]);
 	await page.evaluate(() => {
-		const t = (window as any).__onTree;
+		const t = (window as any).fixture.onTree;
 		t.collapseAll();
 		t.expandNodes('2');
 	});

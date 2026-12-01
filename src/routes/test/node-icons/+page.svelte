@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 	import ContextMenuItem from '$lib/components/ContextMenuItem.svelte';
@@ -11,13 +12,15 @@
 	// The page-wide hook, set before any tree renders on the client.
 	type Seen = { element: string[]; page: string[] };
 	const w = (typeof window !== 'undefined' ? window : undefined) as
-		| (Window & { __seen?: Seen; __setIconHook?: (hook: 'replace' | 'none') => void })
+		| Window
 		| undefined;
-	if (w) {
-		w.__seen = { element: [], page: [] };
+	// The spec reads window.fixture.seen and drives window.fixture.setIconHook.
+	const hooks = w ? (ensureFixtureHooks() as unknown as { seen: Seen; setIconHook?: (hook: 'replace' | 'none') => void }) : undefined;
+	if (w && hooks) {
+		hooks.seen = { element: [], page: [] };
 		w.components = w.components || {};
 		w.components.renderIconCallback = (name) => {
-			w.__seen!.page.push(name);
+			hooks.seen.page.push(name);
 			return name === 'both' || name === 'page-only' ? '<b data-hook="page">P</b>' : null;
 		};
 	}
@@ -38,7 +41,7 @@
 		{ id: 6, path: '1.4', name: 'No icon', icon: '' }
 	];
 	const elementHook: TreeRenderIconCallback<Item> = (name, ctx) => {
-		w?.__seen!.element.push(name);
+		hooks?.seen.element.push(name);
 		// A context-menu item icon: ctx.item, no node.
 		const item = (ctx as unknown as { item?: { id?: string } }).item;
 		if (item) return name === 'both' ? `<b data-hook="element-menu" data-item="${item.id}">M</b>` : null;
@@ -48,7 +51,7 @@
 	};
 	let renderIconCallback = $state<TreeRenderIconCallback<Item> | null>(elementHook);
 	if (w)
-		w.__setIconHook = (hook) =>
+		hooks!.setIconHook = (hook) =>
 			(renderIconCallback = hook === 'replace' ? (name) => (name === 'both' ? '<em>new</em>' : null) : null);
 
 	// Context-menu item icons go through the same renderIcon: font class, the tree hook (ctx.item).

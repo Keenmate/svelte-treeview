@@ -78,7 +78,7 @@ test('Escape cancels the drag and clears drop-active', async ({ page }) => {
 
 test('switching shouldHighlightOnPageDrag off mid-drag clears drop-active at once', async ({ page }) => {
 	await startDrag(page);
-	await page.evaluate(() => (window as any).__setHighlightOnPageDrag(false));
+	await page.evaluate(() => (window as any).fixture.setHighlightOnPageDrag(false));
 	await expect.poll(async () => (await state(page, 'armed')).armed).toBe(false);
 	await page.mouse.up();
 });

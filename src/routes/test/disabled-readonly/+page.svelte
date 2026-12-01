@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// isDisabled / isReadonly (= web-treeview's test/disabled-readonly.html; core SPEC §6.4 — every
 	// data-input component has the pair). ?state=disabled|readonly starts the tree that way.
 	// Targeted by e2e/disabled-readonly.spec.ts.
@@ -26,9 +27,9 @@
 	const paths = (p: Iterable<string>) => [...p].sort().join(',');
 
 	if (typeof window !== 'undefined') {
-		(window as any).__tree = () => treeRef;
-		(window as any).__setDisabled = (v: boolean) => (isDisabled = v);
-		(window as any).__setReadonly = (v: boolean) => (isReadonly = v);
+		ensureFixtureHooks().tree = () => treeRef;
+		ensureFixtureHooks().setDisabled = (v: boolean) => (isDisabled = v);
+		ensureFixtureHooks().setReadonly = (v: boolean) => (isReadonly = v);
 	}
 </script>
 

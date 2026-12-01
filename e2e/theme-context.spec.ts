@@ -72,11 +72,11 @@ test('a selector themeSource reads that element (first match when not an ancesto
 
 test('setThemeMode() forces every tree; auto resumes detection', async ({ page }) => {
 	await gotoWithPageTheme(page, 'light');
-	await page.waitForFunction(() => '__setThemeMode' in window);
-	await page.evaluate(() => (window as unknown as { __setThemeMode(m: string): void }).__setThemeMode('dark'));
+	await page.waitForFunction(() => !!(window as any).fixture?.setThemeMode);
+	await page.evaluate(() => (window as unknown as { fixture: { setThemeMode(m: string): void } }).fixture.setThemeMode('dark'));
 	await expect(tree(page, 'page')).toHaveAttribute('data-context-theme', 'dark');
 	await expect(tree(page, 'closest-nested')).toHaveAttribute('data-context-theme', 'dark');
-	await page.evaluate(() => (window as unknown as { __setThemeMode(m: string): void }).__setThemeMode('auto'));
+	await page.evaluate(() => (window as unknown as { fixture: { setThemeMode(m: string): void } }).fixture.setThemeMode('auto'));
 	await expect(tree(page, 'page')).toHaveAttribute('data-context-theme', 'light');
 	await expect(tree(page, 'closest-nested')).toHaveAttribute('data-context-theme', 'light');
 });

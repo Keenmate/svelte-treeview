@@ -91,24 +91,24 @@ test('a node that refuses drops is not a target; an empty tree / empty area land
 });
 
 test('getIsExternalDropAllowedCallback gates by type; disabled and dragDropMode="none" refuse', async ({ page }) => {
-	await page.evaluate(() => (window as any).__ext.setFilesOnly(true));
+	await page.evaluate(() => (window as any).fixture.ext.setFilesOnly(true));
 	expect(await nativeDrag(row(page, '1'), 0.8, 0.5, { text: 'text only' }, true)).toBe(false);
 	expect(await nativeDrag(row(page, '1'), 0.8, 0.5, { file: { name: 'a.txt', body: 'a' } }, true)).toBe(true);
-	await page.evaluate(() => (window as any).__ext.setFilesOnly(false));
+	await page.evaluate(() => (window as any).fixture.ext.setFilesOnly(false));
 
-	await page.evaluate(() => (window as any).__ext.setDisabled(true));
+	await page.evaluate(() => (window as any).fixture.ext.setDisabled(true));
 	await expect(tree(page)).toHaveClass(/stv__container--disabled/);
 	expect(await nativeDrag(row(page, '1'), 0.8, 0.5, { text: 'x' }, true)).toBe(false);
-	await page.evaluate(() => (window as any).__ext.setDisabled(false));
+	await page.evaluate(() => (window as any).fixture.ext.setDisabled(false));
 
-	await page.evaluate(() => (window as any).__ext.setMode('none'));
+	await page.evaluate(() => (window as any).fixture.ext.setMode('none'));
 	expect(await nativeDrag(row(page, '1'), 0.8, 0.5, { text: 'x' }, true)).toBe(false);
 
 	expect((await drops(page)).map((x: any) => x.files)).toEqual([['a.txt:1']]);
 });
 
 test('floating drop zones: the pads show over the hovered row and a drop on a pad takes its position', async ({ page }) => {
-	await page.evaluate(() => (window as any).__ext.setFloating(true));
+	await page.evaluate(() => (window as any).fixture.ext.setFloating(true));
 	expect(await nativeDrag(row(page, '1'), 0.8, 0.5, { text: 'pad' }, false)).toBe(true);
 	const pad = page.locator('.stv__drop-zone--after').first();
 	await expect(pad).toBeVisible();

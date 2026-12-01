@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
@@ -60,12 +61,12 @@
 	const isDropAllowed = ({ node }: { node: LTreeNode<Item> }) => node.data?.name !== 'Locked';
 
 	if (typeof window !== 'undefined') {
-		Object.assign(window, {
-			__trees: trees,
-			__setTreeLabels: (l: Record<string, string>) => (treeLabels = l),
-			__setAnnLabels: (l: Record<string, string>) => (annLabels = l),
-			__setAnnTranslate: (cb: ((ctx: any) => string | null) | undefined) => (annTranslate = cb),
-			__search: (id: string, term: string) => {
+		Object.assign(ensureFixtureHooks(), {
+			trees: trees,
+			setTreeLabels: (l: Record<string, string>) => (treeLabels = l),
+			setAnnLabels: (l: Record<string, string>) => (annLabels = l),
+			setAnnTranslate: (cb: ((ctx: any) => string | null) | undefined) => (annTranslate = cb),
+			search: (id: string, term: string) => {
 				if (id === 'ann') annTerm = term;
 				else silentTerm = term;
 			}

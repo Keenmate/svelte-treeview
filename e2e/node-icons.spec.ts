@@ -78,7 +78,7 @@ test.describe('renderIconCallback (tree) + window.components.renderIconCallback 
 	test('a built-in name renders the masked span and is never sent to a hook', async ({ page }) => {
 		const span = iconAt(page, 'tree-custom', '1.1.1').locator('span.km-icon');
 		await expect(span).toHaveClass(/stv__icon--check/);
-		const seen = await page.evaluate(() => (window as any).__seen);
+		const seen = await page.evaluate(() => (window as any).fixture.seen);
 		expect(seen.element).not.toContain('check');
 		expect(seen.page).not.toContain('check');
 		expect(seen.element).toContain('both');
@@ -88,7 +88,7 @@ test.describe('renderIconCallback (tree) + window.components.renderIconCallback 
 
 	test('markup goes in as is; markup never reaches a hook', async ({ page }) => {
 		await expect(iconAt(page, 'tree-custom', '1.3').locator('svg[data-testid="raw-svg"]')).toHaveCount(1);
-		const seen = await page.evaluate(() => (window as any).__seen);
+		const seen = await page.evaluate(() => (window as any).fixture.seen);
 		expect(seen.element.some((n: string) => n.startsWith('<'))).toBe(false);
 	});
 
@@ -97,9 +97,9 @@ test.describe('renderIconCallback (tree) + window.components.renderIconCallback 
 	});
 
 	test('replacing the hook re-paints the icons; removing it falls back to the page hook', async ({ page }) => {
-		await page.evaluate(() => (window as any).__setIconHook('replace'));
+		await page.evaluate(() => (window as any).fixture.setIconHook('replace'));
 		await expect(iconAt(page, 'tree-custom', '1').locator('em')).toHaveText('new');
-		await page.evaluate(() => (window as any).__setIconHook('none'));
+		await page.evaluate(() => (window as any).fixture.setIconHook('none'));
 		await expect(iconAt(page, 'tree-custom', '1').locator('b')).toHaveAttribute('data-hook', 'page');
 	});
 });

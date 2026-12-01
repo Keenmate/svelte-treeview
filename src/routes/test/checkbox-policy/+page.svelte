@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 	import type { CascadeCheckPolicy } from '$lib/ltree/types.js';
@@ -32,7 +33,7 @@
 	// D-NC-14: exposed so the spec can compare the folded pair with the all* pair.
 	let policyTree = $state<any>();
 	$effect(() => {
-		(window as any).__policyTree = policyTree;
+		ensureFixtureHooks().policyTree = policyTree;
 	});
 	let checkedPaths = $state(new Set<string>());
 	// Filter regression: while filtered, a parent with one visible match must still

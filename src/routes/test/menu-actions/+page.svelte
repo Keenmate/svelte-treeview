@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// Context-menu model fixture (web-treeview parity): built-in action names + labels,
 	// custom items, createMenuDivider(), beforeActionCallback / item onClick / onAction order,
 	// built-in targets (the selection when the clicked node is in it).
@@ -21,9 +22,9 @@
 	let isBlocking = $state(false);
 	let expanded = $state<Set<string>>(new Set());
 	let presentation = $state<'auto' | 'sheet'>('auto');
-	// A lazy submenu the test resolves (window.__resolveLazy) — core shows its loading row meanwhile.
+	// A lazy submenu the test resolves (window.fixture.resolveLazy) — core shows its loading row meanwhile.
 	let resolveLazy: (() => void) | null = null;
-	if (typeof window !== 'undefined') (window as any).__resolveLazy = () => resolveLazy?.();
+	if (typeof window !== 'undefined') ensureFixtureHooks().resolveLazy = () => resolveLazy?.();
 
 	function menu(ctx: TreeMenuContext<Item>): TreeMenuEntry<Item>[] {
 		// Called while the menu renders — record on a microtask (no state writes during render).

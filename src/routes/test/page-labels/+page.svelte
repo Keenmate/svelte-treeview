@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// e2e fixture for labels (vendored core /locale, SPEC §12.24): flat `<elementType>.<name>`
 	// keys; per key the labels prop → the tree's translateCallback → the page-wide one → the page
 	// dictionary window.components.locale.labels['svelte-treeview.<key>'] → English. Assigning a
@@ -22,7 +23,7 @@
 	let translateTree: Tree<Item> | undefined = $state();
 	let noDisplayTree: Tree<Item> | undefined = $state();
 	$effect(() => {
-		(window as unknown as { __labelTrees: object }).__labelTrees = { translate: translateTree, noDisplay: noDisplayTree };
+		ensureFixtureHooks().labelTrees = { translate: translateTree, noDisplay: noDisplayTree };
 	});
 	// A page that sets the page-wide locale from its own $effect (the usual Svelte way). The
 	// tree's locale listener runs inside this effect — it must not make the effect loop.

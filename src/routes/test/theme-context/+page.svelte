@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import { onMount } from 'svelte';
 	import Tree from '$lib/components/Tree.svelte';
 	import { setThemeMode } from '$lib/index.js';
@@ -18,7 +19,7 @@
 		[...nodes].sort((a, b) => a.path.localeCompare(b.path));
 
 	onMount(() => {
-		(window as unknown as { __setThemeMode: typeof setThemeMode }).__setThemeMode = setThemeMode;
+		ensureFixtureHooks().setThemeMode = setThemeMode;
 	});
 </script>
 

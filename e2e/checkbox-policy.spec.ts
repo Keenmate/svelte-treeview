@@ -54,7 +54,7 @@ test.describe('Cascade select policy', () => {
 	}) => {
 		await buildScenario(page);
 		const r = await page.evaluate(() => {
-			const t = (window as any).__policyTree;
+			const t = (window as any).fixture.policyTree;
 			const paths = (ns: any[]) => ns.map((n) => n.path).sort();
 			return {
 				nodes: paths(t.getCheckedNodes()),

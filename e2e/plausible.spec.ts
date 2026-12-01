@@ -25,8 +25,8 @@ test('checkedPaths / selectedPaths set before mount set the node flags (checkbox
 test('a `nodes` array assigned inside onNodesChange is applied, not swallowed by the echo guard', async ({ page }) => {
 	await expect(row(page, 'echo', '1')).toContainText('Alpha');
 	// A mutation → onNodesChange → the parent replaces the whole data set.
-	await page.evaluate(() => (window as any).__echo.addNode('', { id: 'c', path: '9', name: 'Gamma' }, '9'));
-	await expect.poll(() => page.evaluate(() => (window as any).__echoNodes())).toEqual(['Replaced X', 'Replaced Y', 'Replaced Z']);
+	await page.evaluate(() => (window as any).fixture.echo.addNode('', { id: 'c', path: '9', name: 'Gamma' }, '9'));
+	await expect.poll(() => page.evaluate(() => (window as any).fixture.echoNodes())).toEqual(['Replaced X', 'Replaced Y', 'Replaced Z']);
 	await expect(row(page, 'echo', '3')).toContainText('Replaced Z');
 	await expect(row(page, 'echo', '1')).toContainText('Replaced X');
 	await expect(row(page, 'echo', '9')).toHaveCount(0);

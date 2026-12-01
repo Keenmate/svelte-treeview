@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode, FilterScope } from '$lib/ltree/types.js';
 	import { tick } from 'svelte';
 
 	// Perf fixture for the EXPERIMENTAL filterScope. Generates a balanced tree
 	// (?branching=10&depth=5 → 5 + 50 + 500 + 5,000 + 50,000 = 55,555 nodes) and
-	// exposes window.__filterBench(term, scope, x) which times the filtered-tree
+	// exposes window.fixture.filterBench(term, scope, x) which times the filtered-tree
 	// build (sync) and the render to the next paint separately.
 	// ?mode=virtual (default) | flat.
 
@@ -47,7 +48,7 @@
 		new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
 	if (typeof window !== 'undefined') {
-		(window as any).__filterBench = async (term: string, scope: FilterScope, x: number) => {
+		ensureFixtureHooks().filterBench = async (term: string, scope: FilterScope, x: number) => {
 			filterScope = scope;
 			filterDescendantDepth = x;
 			treeRef.filterNodes(''); // reset to the unfiltered tree first
@@ -66,9 +67,9 @@
 				domRows: document.querySelectorAll('.stv__node').length
 			};
 		};
-		(window as any).__nodeCount = () => data.length;
-		(window as any).__tree = () => treeRef;
-		(window as any).__isIndexed = (term: string) => treeRef?.searchNodes(term).length ?? 0;
+		ensureFixtureHooks().nodeCount = () => data.length;
+		ensureFixtureHooks().tree = () => treeRef;
+		ensureFixtureHooks().isIndexed = (term: string) => treeRef?.searchNodes(term).length ?? 0;
 	}
 </script>
 

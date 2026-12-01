@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 	// isExternalDropEnabled (= web-treeview's test/external-drop.html): native drops from OUTSIDE the
 	// tree — files, text, links. "tree" has a folder, a file that only takes before / after, and a
-	// locked node (isDropAllowed false); "empty" starts empty. window.__ext toggles the gate (Files
+	// locked node (isDropAllowed false); "empty" starts empty. window.fixture.ext toggles the gate (Files
 	// only), disabled and dragDropMode. Targeted by e2e/external-drop.spec.ts.
 	import { onMount } from 'svelte';
 	import { Tree, type ExternalDropContext, type ExternalDragOverContext, type DropPosition, type LTreeNode } from '$lib/index.js';
@@ -38,7 +39,7 @@
 		node.data?.isFile ? ['before', 'after'] : null;
 
 	onMount(() => {
-		(window as any).__ext = {
+		ensureFixtureHooks().ext = {
 			setFilesOnly: (v: boolean) => (isFilesOnly = v),
 			setDisabled: (v: boolean) => (isDisabled = v),
 			setMode: (v: 'none' | 'both') => (dragDropMode = v),
