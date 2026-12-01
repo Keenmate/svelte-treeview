@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * Coverage for the onNodeDoubleClick event (added v5.0.0-rc13) at /test/double-click.
@@ -19,9 +19,10 @@ async function doubleClick(page: Page, section: string, path: string) {
 	await loc.click();
 }
 
-const dblCount = (page: Page) => page.getByTestId('dbl-count');
-const dblLog = (page: Page) => page.getByTestId('dbl-log');
-const clickCount = (page: Page) => page.getByTestId('click-count');
+/** The node names a recorded event (onNodeClick / onNodeDoubleClick) fired for, in order. */
+const calls = async (page: Page, name: string) => (await getRecordedCalls(page, name)).map((call) => call.args[0]);
+const dbls = (page: Page) => calls(page, 'onNodeDoubleClick');
+const clicks = (page: Page) => calls(page, 'onNodeClick');
 
 test.describe('onNodeDoubleClick event', () => {
 	test.beforeEach(async ({ page }) => {
@@ -35,29 +36,28 @@ test.describe('onNodeDoubleClick event', () => {
 
 		await doubleClick(page, 'select', '1.2');
 
-		await expect(dblCount(page)).toHaveText('1');
-		await expect(dblLog(page)).toHaveText('Beta');
+		await expect.poll(() => dbls(page)).toEqual(['Beta']);
 		// Built-in select-mode behaviour: double-click expanded it.
 		await expect(content(page, 'select', '1.2.1')).toBeVisible();
 		// The 2nd click is consumed as the double — only the 1st fired onNodeClick.
-		await expect(clickCount(page)).toHaveText('1');
+		expect(await clicks(page)).toEqual(['Beta']);
 	});
 
 	test('fires in the default clickBehavior="expand-and-focus" too', async ({ page }) => {
 		await doubleClick(page, 'expand', '1.2');
-		await expect(dblCount(page)).toHaveText('1');
-		await expect(dblLog(page)).toHaveText('Beta');
+		await expect.poll(() => dbls(page)).toEqual(['Beta']);
 	});
 
 	test('a single click does not fire onNodeDoubleClick', async ({ page }) => {
 		await content(page, 'select', '1.1').click(); // Alpha, a single click
-		await expect(clickCount(page)).toHaveText('1');
-		await expect(dblCount(page)).toHaveText('0');
+		await expect.poll(() => clicks(page)).toEqual(['Alpha']);
+		expect(await dbls(page)).toEqual([]);
 	});
 
 	test('two clicks on different nodes are not a double-click', async ({ page }) => {
 		await content(page, 'select', '1.1').click(); // Alpha
 		await content(page, 'select', '1.2').click(); // Beta
-		await expect(dblCount(page)).toHaveText('0');
+		await expect.poll(() => clicks(page)).toEqual(['Alpha', 'Beta']);
+		expect(await dbls(page)).toEqual([]);
 	});
 });

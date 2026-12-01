@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E coverage for the silent: true option on selectNode / selectNodes /
@@ -24,9 +24,11 @@ async function goto(page: Page) {
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 
-async function counter(page: Page, name: 'click' | 'highlight' | 'selection'): Promise<number> {
-	const txt = await page.getByTestId(`counter-${name}`).textContent();
-	return Number(txt ?? '0');
+const RECORDERS = { click: 'onNodeClick', highlight: 'onSelectionChange', selection: 'onCheckedChange' } as const;
+
+/** How many times the page's recorder for that callback was called (since the last clearRecordings). */
+async function counter(page: Page, name: keyof typeof RECORDERS): Promise<number> {
+	return (await getRecordedCalls(page, RECORDERS[name])).length;
 }
 
 async function selectionSize(page: Page): Promise<number> {
@@ -46,27 +48,26 @@ async function highlightPaths(page: Page): Promise<string> {
 test.describe('selectNode', () => {
 	test('loud: fires onNodeClick and onSelectionChange, updates state', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('highlight-loud').click();
 
 		expect(await counter(page, 'click')).toBe(1);
 		expect(await counter(page, 'highlight')).toBe(1);
 		expect(await selectionSize(page)).toBe(1);
-		await expect(page.getByTestId('last-clicked')).toHaveText('1.2');
+		expect((await getRecordedCalls(page, 'onNodeClick')).map((call) => call.args[0])).toEqual(['1.2']);
 		await expect(page.getByTestId('highlight-paths')).toHaveText('1.2');
 	});
 
 	test('silent: skips callbacks but updates selectedPaths and DOM class', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('highlight-silent').click();
 
 		// No callbacks fired
 		expect(await counter(page, 'click')).toBe(0);
 		expect(await counter(page, 'highlight')).toBe(0);
-		await expect(page.getByTestId('last-clicked')).toHaveText('(none)');
 
 		// State still updated
 		expect(await selectionSize(page)).toBe(1);
@@ -80,7 +81,7 @@ test.describe('selectNode', () => {
 
 	test('silent then loud: counters only increment for loud call', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('highlight-silent').click();
 		await page.getByTestId('highlight-other-silent').click();
@@ -100,7 +101,7 @@ test.describe('selectNode', () => {
 test.describe('selectNodes', () => {
 	test('loud: fires onSelectionChange, sets all paths', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('highlight-many-loud').click();
 
@@ -111,7 +112,7 @@ test.describe('selectNodes', () => {
 
 	test('silent: skips callback, sets all paths', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('highlight-many-silent').click();
 
@@ -128,7 +129,7 @@ test.describe('clearSelection', () => {
 		await goto(page);
 		// Seed via silent so we don't pollute counters from setup.
 		await page.getByTestId('highlight-silent').click();
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('clear-loud').click();
 
@@ -139,7 +140,7 @@ test.describe('clearSelection', () => {
 	test('silent after highlight: skips callback, clears state', async ({ page }) => {
 		await goto(page);
 		await page.getByTestId('highlight-silent').click();
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		await page.getByTestId('clear-silent').click();
 
@@ -159,7 +160,7 @@ test.describe('uncheckAll', () => {
 		await checkbox.click();
 		expect(await checkedSize(page)).toBeGreaterThan(0);
 
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 		await page.getByTestId('clear-selection-loud').click();
 
 		expect(await counter(page, 'selection')).toBe(1);
@@ -173,7 +174,7 @@ test.describe('uncheckAll', () => {
 		await checkbox.click();
 		expect(await checkedSize(page)).toBeGreaterThan(0);
 
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 		await page.getByTestId('clear-selection-silent').click();
 
 		expect(await counter(page, 'selection')).toBe(0);
@@ -186,7 +187,7 @@ test.describe('uncheckAll', () => {
 test.describe('URL-restore scenario', () => {
 	test('silent highlight + interactive click still fires (no callback poisoning)', async ({ page }) => {
 		await goto(page);
-		await page.getByTestId('reset-counters').click();
+		await clearRecordings(page);
 
 		// 1. URL restore: page sets highlight silently
 		await page.getByTestId('highlight-silent').click();

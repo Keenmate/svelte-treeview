@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Tree from '$lib/components/Tree.svelte';
+	import { recordCall } from '../recorders.js';
 	import type { LTreeNode, DropPosition } from '$lib/ltree/types.js';
 	import type { NodeDropContext } from '$lib/core/TreeEngine.svelte.js';
 
@@ -55,29 +56,15 @@
 	const getAllowedDropPositionsCallback = ({ node: n }: { node: LTreeNode<Item> }): DropPosition[] | null =>
 		n.data?.allowedDropPositions ?? null;
 
-	type DropState = {
-		count: number;
-		dragged: string;
-		target: string;
-		position: string;
-		operation: string;
-	};
-
-	let drop: DropState = $state({ count: 0, dragged: '', target: '', position: '', operation: '' });
-
-	function onNodeDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		drop = {
-			count: drop.count + 1,
+	// Drops are recorded (window.fixture.calls, read with getRecordedCalls) as names, not live nodes.
+	const onNodeDrop = recordCall('onNodeDrop', ({ source, target, position, operation }: NodeDropContext<Item>) => [
+		{
 			dragged: source.node?.data?.name ?? '',
 			target: target?.node?.data?.name ?? '(root)',
 			position,
 			operation
-		};
-	}
-
-	function resetDrop() {
-		drop = { count: 0, dragged: '', target: '', position: '', operation: '' };
-	}
+		}
+	]);
 </script>
 
 <svelte:head>
@@ -90,19 +77,6 @@
 		Exercises <code>getIsDraggableCallback</code> +
 		<code>getAllowedDropPositionsCallback</code> reading from <code>node.data</code>.
 	</p>
-
-	<section id="drop-display" style="margin-bottom: 0.75rem;">
-		<button type="button" data-testid="reset-drop" onclick={resetDrop}>Reset drop log</button>
-		<table style="margin-top: 0.5rem; border-collapse: collapse;">
-			<tbody>
-				<tr><td>count</td><td data-testid="drop-count">{drop.count}</td></tr>
-				<tr><td>dragged</td><td data-testid="drop-dragged">{drop.dragged}</td></tr>
-				<tr><td>target</td><td data-testid="drop-target">{drop.target}</td></tr>
-				<tr><td>position</td><td data-testid="drop-position">{drop.position}</td></tr>
-				<tr><td>operation</td><td data-testid="drop-operation">{drop.operation}</td></tr>
-			</tbody>
-		</table>
-	</section>
 
 	<div
 		data-testid="tree-container"
@@ -126,4 +100,5 @@
 			{/snippet}
 		</Tree>
 	</div>
+	<pre data-testid="callbacks-log"></pre>
 </main>

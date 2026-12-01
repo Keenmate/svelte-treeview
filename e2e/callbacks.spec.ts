@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtures';
 
 /**
  * E2E coverage for the per-node drag/drop callbacks at /test/callbacks.
@@ -19,6 +19,11 @@ import { test, expect, type Page, type Locator } from './fixtures';
  */
 
 const PAGE = '/test/callbacks';
+
+/** The page's recorded onNodeDrop calls: { dragged, target, position, operation } (names). */
+async function drops(page: Page): Promise<{ dragged: string; target: string; position: string; operation: string }[]> {
+	return (await getRecordedCalls(page, 'onNodeDrop')).map((call) => call.args[0] as any);
+}
 
 function nodeByPath(page: Page, path: string): Locator {
 	return page.locator(`.stv__node[data-tree-path="${path}"]`).first();
@@ -71,7 +76,7 @@ test.describe('isDraggable callback', () => {
 
 	test('attempting to drag a pinned node does NOT fire onNodeDrop', async ({ page }) => {
 		await gotoFixture(page);
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 
 		// Try to drag File-Pinned onto Folder-B as child. Drag should be rejected
 		// at the source because the row carries draggable="false" and ondragstart
@@ -79,18 +84,16 @@ test.describe('isDraggable callback', () => {
 		// MIME type, so the receiving dragover is ignored and ondrop never fires.
 		await dragNodeTo(nodeRow(nodeByPath(page, '1.2')), nodeRow(nodeByPath(page, '2')), 'child');
 
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 	});
 
 	test('normal node CAN be dragged (control case)', async ({ page }) => {
 		await gotoFixture(page);
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 
 		await dragNodeTo(nodeRow(nodeByPath(page, '1.1')), nodeRow(nodeByPath(page, '2')), 'child');
 
-		await expect(page.getByTestId('drop-count')).toHaveText('1');
-		await expect(page.getByTestId('drop-dragged')).toHaveText('File-Normal');
-		await expect(page.getByTestId('drop-target')).toHaveText('Folder-B');
+		await expect.poll(() => drops(page)).toMatchObject([{ dragged: 'File-Normal', target: 'Folder-B' }]);
 	});
 });
 
@@ -99,7 +102,7 @@ test.describe('isDraggable callback', () => {
 test.describe('allowedDropPositions callback', () => {
 	test('aiming at "before" on a ["child"]-only target snaps to "child"', async ({ page }) => {
 		await gotoFixture(page);
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 
 		// Aim at the top-left (before zone) of ChildOnlyTarget — callback restricts
 		// to ['child'] so the lib should coerce the position.
@@ -109,9 +112,7 @@ test.describe('allowedDropPositions callback', () => {
 			'before'
 		);
 
-		await expect(page.getByTestId('drop-count')).toHaveText('1');
-		await expect(page.getByTestId('drop-target')).toHaveText('ChildOnlyTarget');
-		await expect(page.getByTestId('drop-position')).toHaveText('child');
+		await expect.poll(() => drops(page)).toMatchObject([{ target: 'ChildOnlyTarget', position: 'child' }]);
 	});
 
 	test('aiming at "child" on a ["before","after"] target snaps to before or after', async ({
@@ -126,10 +127,8 @@ test.describe('allowedDropPositions callback', () => {
 			'child'
 		);
 
-		await expect(page.getByTestId('drop-count')).toHaveText('1');
-		await expect(page.getByTestId('drop-target')).toHaveText('BeforeAfterTarget');
-		const position = await page.getByTestId('drop-position').textContent();
-		expect(['before', 'after']).toContain(position);
+		await expect.poll(() => drops(page)).toMatchObject([{ target: 'BeforeAfterTarget' }]);
+		expect(['before', 'after']).toContain((await drops(page))[0].position);
 	});
 
 	test('aiming at "before" on a ["before","after"] target stays "before" (allowed)', async ({
@@ -141,8 +140,7 @@ test.describe('allowedDropPositions callback', () => {
 			nodeRow(nodeByPath(page, '2.2')),
 			'before'
 		);
-		await expect(page.getByTestId('drop-count')).toHaveText('1');
-		await expect(page.getByTestId('drop-position')).toHaveText('before');
+		await expect.poll(() => drops(page)).toMatchObject([{ position: 'before' }]);
 	});
 });
 
@@ -151,22 +149,21 @@ test.describe('allowedDropPositions callback', () => {
 test.describe('isDropAllowed callback', () => {
 	test('drop onto a node with isDropAllowed=false does NOT fire onNodeDrop', async ({ page }) => {
 		await gotoFixture(page);
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 
 		// Drag File-Normal onto NoDropTarget — the dragover gate should reject
 		// (no preventDefault), so the browser never fires a drop event.
 		await dragNodeTo(nodeRow(nodeByPath(page, '1.1')), nodeRow(nodeByPath(page, '2.3')), 'child');
 
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 	});
 
 	test('drop onto a normal node still fires onNodeDrop (control case)', async ({ page }) => {
 		await gotoFixture(page);
-		await expect(page.getByTestId('drop-count')).toHaveText('0');
+		expect(await drops(page)).toEqual([]);
 
 		await dragNodeTo(nodeRow(nodeByPath(page, '1.1')), nodeRow(nodeByPath(page, '2')), 'child');
 
-		await expect(page.getByTestId('drop-count')).toHaveText('1');
-		await expect(page.getByTestId('drop-target')).toHaveText('Folder-B');
+		await expect.poll(() => drops(page)).toMatchObject([{ target: 'Folder-B' }]);
 	});
 });

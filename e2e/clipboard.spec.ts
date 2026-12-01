@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged } from './fixtures';
+import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
 
 /**
  * E2E coverage for keyboard clipboard (Ctrl/Cmd + C / X / V) + multi-select on the
@@ -10,6 +10,11 @@ import { test, expect, type Page, expectUnchanged } from './fixtures';
  */
 
 const PAGE = '/test/clipboard';
+
+/** What the page's recorder for a clipboard event received, call by call (copy / cut: the path count; paste: { success, count, error }). */
+async function calls(page: Page, name: 'onNodeCopy' | 'onNodeCut' | 'onNodePaste'): Promise<any[]> {
+	return (await getRecordedCalls(page, name)).map((call) => call.args[0]);
+}
 
 function tree(page: Page) {
 	return page.locator('.stv__container').first();
@@ -41,12 +46,12 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		// Copy A-child-1.
 		await clickNode(page, 'A-child-1');
 		await page.keyboard.press('Control+c');
-		await expect(page.getByTestId('last-log')).toHaveText('copied 1');
+		await expect.poll(() => calls(page, 'onNodeCopy')).toEqual([1]);
 
 		// Focus Folder B and paste.
 		await clickNode(page, 'Folder B');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		// Now two A-child-1 nodes exist (original under A, copy under B).
 		await expect.poll(() => countByName(page, 'A-child-1')).toBe(2);
@@ -55,7 +60,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 	test('pasting INTO a collapsed node expands it and reveals the first pasted node (the --stv-scroll-behavior token) — = web-treeview', async ({ page }) => {
 		await clickNode(page, 'A-child-1');
 		await page.keyboard.press('Control+c');
-		await expect(page.getByTestId('last-log')).toHaveText('copied 1');
+		await expect.poll(() => calls(page, 'onNodeCopy')).toEqual([1]);
 
 		await tree(page).locator('.stv__node[data-tree-path="2"] .stv__toggle-icon--expand').first().click(); // collapse Folder B
 		await expect(nodeByName(page, 'B-child-1')).toBeHidden();
@@ -79,7 +84,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 			};
 		});
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		const pasted = tree(page).locator('.stv__node[data-tree-path^="2."] span[data-name="A-child-1"]');
 		await expect(pasted).toHaveCount(1); // Folder B opened, the copy is in it
@@ -98,7 +103,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 	test('cut dims the node; Escape cancels and un-dims', async ({ page }) => {
 		await clickNode(page, 'A-child-2');
 		await page.keyboard.press('Control+x');
-		await expect(page.getByTestId('last-log')).toHaveText('cut 1');
+		await expect.poll(() => calls(page, 'onNodeCut')).toEqual([1]);
 		await expect(tree(page).locator('.cut-dimmed span[data-name="A-child-2"], span.cut-dimmed[data-name="A-child-2"]')).toHaveCount(1);
 		// The library's own cut class (= web-treeview's wtv__node-content--cut), from controller.cutPaths.
 		const cutRows = tree(page).locator('.stv__node-content--cut');
@@ -107,7 +112,6 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		expect(await cutRows.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.4');
 
 		await page.keyboard.press('Escape');
-		await expect(page.getByTestId('last-log')).toHaveText('cut-cancelled');
 		await expect(tree(page).locator('.cut-dimmed')).toHaveCount(0);
 		await expect(cutRows).toHaveCount(0);
 	});
@@ -120,7 +124,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await page.keyboard.press('Control+x');
 		await clickNode(page, 'Folder A');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		// Total node count unchanged — moved, not duplicated.
 		await expect.poll(() => tree(page).locator('.stv__node-content').count()).toBe(before);
@@ -135,7 +139,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await page.keyboard.press('Control+c');
 		await clickNode(page, 'Folder A');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		await expect.poll(() => countByName(page, 'A-child-1 Copy 1')).toBe(1);
 		// The original is still there, unrenamed.
@@ -147,7 +151,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await page.keyboard.press('Control+c');
 		await clickNode(page, 'Folder A');
 		for (let i = 0; i < 3; i++) await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject(Array(3).fill({ success: true, count: 1 }));
 
 		await expect.poll(() => countByName(page, 'A-child-1 Copy 1')).toBe(1);
 		expect(await countByName(page, 'A-child-1 Copy 2')).toBe(1);
@@ -164,11 +168,11 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 
 		await clickNode(page, 'Folder B');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		// Paste again — a copy must persist on the clipboard (it's not a move).
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }, { success: true, count: 1 }]);
 
 		await expect.poll(() => tree(page).locator('.stv__node-content').count()).toBe(before + 2);
 	});
@@ -178,7 +182,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await page.keyboard.press('Control+x');
 		await clickNode(page, 'Folder A');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 
 		const afterFirst = await tree(page).locator('.stv__node-content').count();
 		// Second paste should be a no-op — clipboard was cleared by the move.
@@ -195,7 +199,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await page.keyboard.press('Control+v');
 		// Without the parent redirect this would hit the paste-into-self guard and
 		// report a failure; the redirect makes it a successful sibling paste.
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 1');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 1 }]);
 		await expect.poll(() => countByName(page, 'A-child-1 Copy 1')).toBe(1);
 	});
 
@@ -205,10 +209,10 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		await nodeByName(page, 'A-child-2').click({ modifiers: ['Control'] });
 		await tree(page).focus();
 		await page.keyboard.press('Control+c');
-		await expect(page.getByTestId('last-log')).toHaveText('copied 2');
+		await expect.poll(() => calls(page, 'onNodeCopy')).toEqual([2]);
 
 		await clickNode(page, 'Folder B');
 		await page.keyboard.press('Control+v');
-		await expect(page.getByTestId('last-log')).toHaveText('pasted 2');
+		await expect.poll(() => calls(page, 'onNodePaste')).toMatchObject([{ success: true, count: 2 }]);
 	});
 });

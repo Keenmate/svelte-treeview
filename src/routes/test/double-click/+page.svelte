@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Tree from '$lib/components/Tree.svelte';
+	import { recordCall } from '../recorders.js';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 	import type { NodeRef } from '$lib/index.js';
 
@@ -25,18 +26,13 @@
 		{ id: 4, path: '1.2.1', name: 'Beta-Child' }
 	];
 
-	let clickLog = $state<string[]>([]);
-	let dblLog = $state<string[]>([]);
-
-	const onNodeClick = ({ node, path }: NodeRef<Item>) => { clickLog = [...clickLog, node?.data?.name ?? path]; };
-	const onNodeDoubleClick = ({ node, path }: NodeRef<Item>) => { dblLog = [...dblLog, node?.data?.name ?? path]; };
-
-	function reset() { clickLog = []; dblLog = []; }
+	// Both events are recorded (window.fixture.calls) with the clicked node's name.
+	const nodeName = ({ node, path }: NodeRef<Item>) => [node?.data?.name ?? path];
+	const onNodeClick = recordCall('onNodeClick', nodeName);
+	const onNodeDoubleClick = recordCall('onNodeDoubleClick', nodeName);
 </script>
 
 <h1>Double-click event test</h1>
-
-<button data-testid="reset" onclick={reset}>Reset</button>
 
 <div style="display: flex; gap: 32px; margin-top: 16px;">
 	<section data-testid="select">
@@ -69,7 +65,4 @@
 	</section>
 </div>
 
-<div style="margin-top: 16px;">
-	<div>onNodeClick: <span data-testid="click-count">{clickLog.length}</span> — <span data-testid="click-log">{clickLog.join(',')}</span></div>
-	<div>onNodeDoubleClick: <span data-testid="dbl-count">{dblLog.length}</span> — <span data-testid="dbl-log">{dblLog.join(',')}</span></div>
-</div>
+<pre data-testid="double-click-log" style="margin-top: 16px;"></pre>

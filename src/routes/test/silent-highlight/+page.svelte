@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Tree from '$lib/components/Tree.svelte';
+	import { recordCall } from '../recorders.js';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
 	// Deterministic e2e fixture for the silent: true option on
@@ -26,39 +27,12 @@
 	let selectedPaths = $state(new Set<string>());
 	let checkedPaths = $state(new Set<string>());
 
-	// Counters incremented by each callback. Spec asserts on these to verify
-	// the silent option suppresses callbacks without breaking state updates.
-	let onNodeClickCount = $state(0);
-	let onSelectionChangeCount = $state(0);
-	let onCheckedChangeCount = $state(0);
-
-	let lastClickedPath = $state<string | null>(null);
-	let lastSelectionSize = $state(0);
-	let lastCheckedSize = $state(0);
-
-	function handleNodeClick({ node }: { node: LTreeNode<Item> | null }) {
-		onNodeClickCount++;
-		lastClickedPath = node?.path ?? null;
-	}
-
-	function handleSelectionChange({ paths }: { paths: Set<string> }) {
-		onSelectionChangeCount++;
-		lastSelectionSize = paths.size;
-	}
-
-	function handleCheckedChange({ paths }: { paths: Set<string> }) {
-		onCheckedChangeCount++;
-		lastCheckedSize = paths.size;
-	}
-
-	function resetCounters() {
-		onNodeClickCount = 0;
-		onSelectionChangeCount = 0;
-		onCheckedChangeCount = 0;
-		lastClickedPath = null;
-		lastSelectionSize = 0;
-		lastCheckedSize = 0;
-	}
+	// The callbacks are call recorders (window.fixture.calls): the spec counts their calls to
+	// verify the silent option suppresses them without breaking state updates.
+	const handleNodeClick = recordCall('onNodeClick', ({ node }: { node: LTreeNode<Item> | null }) => [node?.path ?? null]);
+	const sortedPaths = ({ paths }: { paths: Set<string> }) => [[...paths].sort()];
+	const handleSelectionChange = recordCall('onSelectionChange', sortedPaths);
+	const handleCheckedChange = recordCall('onCheckedChange', sortedPaths);
 </script>
 
 <svelte:head>
@@ -96,7 +70,6 @@
 		<button data-testid="clear-selection-silent" onclick={() => treeRef?.uncheckAll({ isSilent: true })}>
 			uncheckAll(silent)
 		</button>
-		<button data-testid="reset-counters" onclick={resetCounters}>Reset counters</button>
 	</div>
 
 	<div class="tree-container">
@@ -124,19 +97,13 @@
 	</div>
 
 	<div class="output">
-		<p class="output-label">Counters</p>
-		<pre>onNodeClick: <span data-testid="counter-click">{onNodeClickCount}</span>
-onSelectionChange: <span data-testid="counter-highlight">{onSelectionChangeCount}</span>
-onCheckedChange: <span data-testid="counter-selection">{onCheckedChangeCount}</span></pre>
-	</div>
-
-	<div class="output">
 		<p class="output-label">State</p>
-		<pre>lastClickedPath: <span data-testid="last-clicked">{lastClickedPath ?? '(none)'}</span>
-selectedPaths.size: <span data-testid="highlight-size">{selectedPaths.size}</span>
+		<pre>selectedPaths.size: <span data-testid="highlight-size">{selectedPaths.size}</span>
 selectedPaths: <span data-testid="highlight-paths">{[...selectedPaths].sort().join(',') || '(empty)'}</span>
 checkedPaths.size: <span data-testid="checked-size">{checkedPaths.size}</span></pre>
 	</div>
+
+	<pre data-testid="silent-highlight-log"></pre>
 </main>
 
 <style>

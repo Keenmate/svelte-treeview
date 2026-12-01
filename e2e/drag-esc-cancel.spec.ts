@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, getRecordedCalls } from './fixtures';
 
 /**
  * Regression: Escape during a drag restores the pre-drag selection.
@@ -31,5 +31,5 @@ test('Escape during a drag restores the pre-drag selection and moves nothing', a
 	await page.mouse.up();
 	await expect(row('2')).toHaveClass(/stv__node-content--selected/);
 	await expect(row('1.1')).not.toHaveClass(/stv__node-content--selected/);
-	await expect(page.getByTestId('single-drop-count')).toHaveText('0');
+	expect(await getRecordedCalls(page, 'single.onNodeDrop')).toEqual([]);
 });

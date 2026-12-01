@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { recordCall } from '../recorders.js';
 	// Deterministic e2e fixture for clipboard (Ctrl/Cmd + C / X / V) + multi-select.
 	// Uses PLAIN $state data on purpose so the copy path exercises Svelte's reactive
 	// proxy — the regression guard for the structuredClone→$state.snapshot fix in
@@ -6,7 +7,7 @@
 	//
 	// Targeted by e2e/clipboard.spec.ts.
 	import { Tree } from '$lib/index.js';
-	import type { TreeController, BeforePasteContext } from '$lib/core/TreeEngine.svelte.js';
+	import type { TreeController, BeforePasteContext, PasteResult } from '$lib/core/TreeEngine.svelte.js';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
 	type Item = { id: number; path: string; name: string };
@@ -23,7 +24,6 @@
 	let focusedNode = $state<LTreeNode<Item> | null>(null);
 	let selectedPaths = $state<Set<string>>(new Set());
 	let cutPaths = $state<Set<string>>(new Set());
-	let lastLog = $state('');
 	let nextId = 100;
 
 	function sortByName({ nodes: items }: { nodes: LTreeNode<Item>[] }) {
@@ -106,7 +106,6 @@
 		if (event.key === 'Escape' && cutPaths.size > 0) {
 			controller.cancelCut();
 			cutPaths = new Set();
-			lastLog = 'cut-cancelled';
 			return false;
 		}
 		return;
@@ -124,7 +123,6 @@
 		Paste lands under the focused node.
 	</p>
 
-	<div data-testid="last-log">{lastLog}</div>
 	<div data-testid="initial-count">{totalNodes}</div>
 
 	<div style="max-width: 500px; border: 1px solid #ccc;">
@@ -141,9 +139,9 @@
 			bind:focusedNode
 			bind:selectedPaths
 			{beforeKeydownCallback}
-			onNodeCopy={({ paths }) => (lastLog = `copied ${paths.length}`)}
-			onNodeCut={({ paths }) => (lastLog = `cut ${paths.length}`)}
-			onNodePaste={(result) => (lastLog = result.success ? `pasted ${result.count}` : `paste-failed ${result.error}`)}
+			onNodeCopy={recordCall('onNodeCopy', ({ paths }: { paths: string[] }) => [paths.length])}
+			onNodeCut={recordCall('onNodeCut', ({ paths }: { paths: string[] }) => [paths.length])}
+			onNodePaste={recordCall('onNodePaste', ({ success, count, error }: PasteResult<Item>) => [{ success, count, error }])}
 			beforePasteCallback={beforePaste}
 		>
 			{#snippet nodeTemplate(node: LTreeNode<Item>)}
@@ -153,6 +151,7 @@
 			{/snippet}
 		</Tree>
 	</div>
+	<pre data-testid="clipboard-log"></pre>
 </main>
 
 <style>

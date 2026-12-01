@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { recordCall } from '../recorders.js';
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode, DropPosition } from '$lib/ltree/types.js';
 	import type {
@@ -10,8 +11,9 @@
 	} from '$lib/index.js';
 
 	// Deterministic e2e fixture for drag and drop. Targeted by e2e/drag-drop.spec.ts.
-	// Each section exposes the last drop event via dedicated data-testid spans so
-	// specs assert on parsed state, not on log strings.
+	// Each section's drag callbacks are devkit call recorders named `<section>.<callback>`
+	// (window.fixture.calls, read with getRecordedCalls); the readouts left on the page are tree
+	// state (selection size, children, a method's result).
 
 	type Item = {
 		id: number;
@@ -31,18 +33,27 @@
 		});
 	}
 
-	type DropState = {
-		count: number;
-		dragged: string;
-		target: string;
-		position: string;
-		operation: string;
-		tree: string;
-	};
-
-	function emptyDropState(): DropState {
-		return { count: 0, dragged: '', target: '', position: '', operation: '', tree: '' };
+	// What a drop carried, as plain data — names for the nodes (the live refs don't serialize).
+	function dropArgs({ source, target, position, operation, dragged, dropped }: NodeDropContext<any>) {
+		return [
+			{
+				dragged: source.node?.data?.name ?? '',
+				draggedPaths: dragged.map((r) => r.path),
+				target: target?.node?.data?.name ?? '(root)',
+				position,
+				operation,
+				dropped:
+					dropped?.map((r) => ({
+						name: r.node?.data?.name ?? '',
+						parent: r.parent?.data?.name ?? '(root)'
+					})) ?? null
+			}
+		];
 	}
+	// The set a beforeDragStartCallback was handed: the lead + the whole flattened set.
+	const dragStartArgs = ({ lead, dragged }: DragStartContext<any>) => [
+		{ lead: lead.path, dragged: dragged.map((r) => r.path) }
+	];
 
 	// ── Section 1: single-tree drag ────────────────────────────────────────
 
@@ -54,18 +65,8 @@
 		{ id: 5, path: '2.1', name: 'Beta-1', sortOrder: 10 }
 	]);
 
-	let singleDrop: DropState = $state(emptyDropState());
 
-	function onSingleDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		singleDrop = {
-			count: singleDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'single'
-		};
-	}
+	const onSingleDrop = recordCall('single.onNodeDrop', dropArgs);
 
 	// ── Section 2: two-tree drag (source ↔ target, target starts empty) ────
 
@@ -82,30 +83,12 @@
 	let targetTreeRef: Tree<Item>;
 	let crossTreeId = 1000;
 
-	let twoTreesDrop: DropState = $state(emptyDropState());
 
-	function onSourceDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		twoTreesDrop = {
-			count: twoTreesDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'source'
-		};
-	}
+	const onSourceDrop = recordCall('two-trees-source.onNodeDrop', dropArgs);
 
 	function onTargetDrop({ source, target, position, operation }: NodeDropContext<Item>) {
 		const dropNode = target?.node ?? null;
 		const draggedNode = source.node;
-		twoTreesDrop = {
-			count: twoTreesDrop.count + 1,
-			dragged: draggedNode?.data?.name ?? '',
-			target: dropNode?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'target'
-		};
 
 		const isSameTree = draggedNode?.treeId === 'two-trees-target';
 		if (isSameTree || !draggedNode) return;
@@ -135,10 +118,11 @@
 		);
 	}
 
+	const recTargetDrop = recordCall('two-trees-target.onNodeDrop', dropArgs, onTargetDrop);
+
 	function resetTwoTrees() {
 		sourceData = initialSourceData();
 		targetData = [];
-		twoTreesDrop = emptyDropState();
 		crossTreeId = 1000;
 	}
 
@@ -157,23 +141,8 @@
 		{ id: 24, path: '4', name: 'Mover', sortOrder: 40 }
 	]);
 
-	let restrictedMemberDrop: DropState = $state(emptyDropState());
 
-	function onRestrictedMemberDrop({
-		source,
-		target,
-		position,
-		operation
-	}: NodeDropContext<RestrictedItem>) {
-		restrictedMemberDrop = {
-			count: restrictedMemberDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'restricted-member'
-		};
-	}
+	const onRestrictedMemberDrop = recordCall('restricted-member.onNodeDrop', dropArgs);
 
 	// ── Section 4: restricted positions via getAllowedDropPositionsCallback ─
 
@@ -189,23 +158,8 @@
 		return node.data.id % 2 === 1 ? ['before'] : ['child'];
 	}
 
-	let restrictedCallbackDrop: DropState = $state(emptyDropState());
 
-	function onRestrictedCallbackDrop({
-		source,
-		target,
-		position,
-		operation
-	}: NodeDropContext<Item>) {
-		restrictedCallbackDrop = {
-			count: restrictedCallbackDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'restricted-callback'
-		};
-	}
+	const onRestrictedCallbackDrop = recordCall('restricted-callback.onNodeDrop', dropArgs);
 
 	// ── Section 5: Ctrl-drag copy ──────────────────────────────────────────
 
@@ -214,18 +168,8 @@
 		{ id: 42, path: '2', name: 'CopyBar', sortOrder: 20 }
 	]);
 
-	let copyDrop: DropState = $state(emptyDropState());
 
-	function handleCopyDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		copyDrop = {
-			count: copyDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'copy'
-		};
-	}
+	const handleCopyDrop = recordCall('copy.onNodeDrop', dropArgs);
 
 	// ── Section 6: multi-drag (selectionMode='multiple') ──────────────────────
 
@@ -243,28 +187,17 @@
 	let multiData: Item[] = $state(initialMultiData());
 	let multiHighlighted = $state(new Set<string>());
 	let multiFocused = $state<LTreeNode<Item> | null>(null);
-	let multiDrop: DropState = $state(emptyDropState());
 
 	const multiHighlightedSorted = $derived(
 		[...multiHighlighted].sort((a, b) => a.localeCompare(b)).join(',')
 	);
 
-	function onMultiDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		multiDrop = {
-			count: multiDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'multi'
-		};
-	}
+	const onMultiDrop = recordCall('multi.onNodeDrop', dropArgs);
 
 	function resetMulti() {
 		multiData = initialMultiData();
 		multiHighlighted = new Set();
 		multiFocused = null;
-		multiDrop = emptyDropState();
 	}
 
 	// ── Section 6b: multi-drag with a LOCKED node (isDraggable=false) ───────
@@ -285,24 +218,13 @@
 	let lockedData: LockableItem[] = $state(initialLockedData());
 	let lockedHighlighted = $state(new Set<string>());
 	let lockedFocused = $state<LTreeNode<LockableItem> | null>(null);
-	let lockedDrop: DropState = $state(emptyDropState());
 
-	function onLockedDrop({ source, target, position, operation }: NodeDropContext<LockableItem>) {
-		lockedDrop = {
-			count: lockedDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'locked'
-		};
-	}
+	const onLockedDrop = recordCall('locked.onNodeDrop', dropArgs);
 
 	function resetLocked() {
 		lockedData = initialLockedData();
 		lockedHighlighted = new Set();
 		lockedFocused = null;
-		lockedDrop = emptyDropState();
 	}
 
 	// ── Section 7: touch drag ──────────────────────────────────────────────
@@ -313,18 +235,8 @@
 		{ id: 53, path: '3', name: 'TouchC', sortOrder: 30 }
 	]);
 
-	let touchDrop: DropState = $state(emptyDropState());
 
-	function onTouchDrop({ source, target, position, operation }: NodeDropContext<Item>) {
-		touchDrop = {
-			count: touchDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'touch'
-		};
-	}
+	const onTouchDrop = recordCall('touch.onNodeDrop', dropArgs);
 
 	// ── Section 8: beforeDragStartCallback (prune / augment / veto) ─────────
 	// The callback rewrites the dragged set BEFORE the drag engages:
@@ -349,14 +261,10 @@
 	let bdData: BdItem[] = $state(initialBdData());
 	let bdHighlighted = $state(new Set<string>());
 	let bdFocused = $state<LTreeNode<BdItem> | null>(null);
-	let bdDrop: DropState = $state(emptyDropState());
-	let bdStartCount = $state(0); // onNodeDragStart fires (proves veto suppressed it when 0)
-	let bdLastSet = $state(''); // the paths the callback finally decided on
 
 	function beforeBdDragStart(ctx: DragStartContext<BdItem>): string[] | false | void {
 		// Veto: a protected lead cancels the whole drag.
 		if (ctx.lead.node?.data?.protected) {
-			bdLastSet = '(cancelled)';
 			return false;
 		}
 		// Prune pinned nodes; force-add each dragged node's companion.
@@ -364,33 +272,18 @@
 		const companions = ctx.dragged
 			.map((r) => r.node?.data?.companion)
 			.filter((p): p is string => !!p);
-		const result = [...kept, ...companions];
-		bdLastSet = result.join(',');
-		return result;
+		return [...kept, ...companions];
 	}
 
-	function onBdDragStart() {
-		bdStartCount += 1;
-	}
+	const recBdDragStart = recordCall('before-drag.beforeDragStartCallback', dragStartArgs, beforeBdDragStart);
+	const onBdDragStart = recordCall('before-drag.onNodeDragStart', ({ path }: { path: string }) => [{ path }]);
 
-	function onBdDrop({ source, target, position, operation }: NodeDropContext<BdItem>) {
-		bdDrop = {
-			count: bdDrop.count + 1,
-			dragged: source.node?.data?.name ?? '',
-			target: target?.node?.data?.name ?? '(root)',
-			position,
-			operation,
-			tree: 'bd'
-		};
-	}
+	const onBdDrop = recordCall('before-drag.onNodeDrop', dropArgs);
 
 	function resetBd() {
 		bdData = initialBdData();
 		bdHighlighted = new Set();
 		bdFocused = null;
-		bdDrop = emptyDropState();
-		bdStartCount = 0;
-		bdLastSet = '';
 	}
 
 	// ── Section 9: tree-level drop zone + content-addressed routing ────────
@@ -412,8 +305,6 @@
 	let produceData: ProduceItem[] = $state(initialProduceData());
 	let produceHighlighted = $state(new Set<string>());
 	let produceFocused = $state<LTreeNode<ProduceItem> | null>(null);
-	let produceDrop: DropState = $state(emptyDropState());
-	let produceRouted = $state(''); // "targetName:count" pairs, proving the fan-out
 
 	// Route each dragged item to its category node by kind. Returns a DropGroup[] so a single
 	// drop onto the zone sorts a mixed basket into the proper nodes.
@@ -433,33 +324,13 @@
 		}));
 	}
 
-	function onProduceDrop({ dropped }: NodeDropContext<ProduceItem>) {
-		// Summarize where the library placed the items, grouped by their new parent's name.
-		const counts = new Map<string, number>();
-		for (const ref of dropped ?? []) {
-			const parentName = ref.parent?.data?.name ?? '(root)';
-			counts.set(parentName, (counts.get(parentName) ?? 0) + 1);
-		}
-		produceRouted = [...counts.entries()]
-			.sort((a, b) => a[0].localeCompare(b[0]))
-			.map(([name, n]) => `${name}:${n}`)
-			.join(',');
-		produceDrop = {
-			count: produceDrop.count + 1,
-			dragged: '',
-			target: '(zone)',
-			position: 'child',
-			operation: 'move',
-			tree: 'produce'
-		};
-	}
+	// Where the library placed each item shows in the recorded ctx.dropped (name + new parent).
+	const onProduceDrop = recordCall('tree-zone.onNodeDrop', dropArgs);
 
 	function resetProduce() {
 		produceData = initialProduceData();
 		produceHighlighted = new Set();
 		produceFocused = null;
-		produceDrop = emptyDropState();
-		produceRouted = '';
 	}
 
 	// ── Section 10: moveNodes batch primitive (whole subtree vs hole leave-behind) ──
@@ -533,18 +404,14 @@
 
 	let dhData: DhItem[] = $state(initialDh());
 	let dhTreeRef: Tree<DhItem>;
-	let dhDropCount = $state(0);
-	let dhDraggedSize = $state(0); // proves ctx.dragged is the flattened set
 	let dhFolderChildren = $state('');
 	let dhLockParent = $state('');
 
 	function beforeDhDragStart(ctx: DragStartContext<DhItem>): string[] {
-		dhDraggedSize = ctx.dragged.length;
 		return ctx.dragged.filter((r) => !r.node?.data?.locked).map((r) => r.path);
 	}
 
 	async function onDhDrop({ dropped }: NodeDropContext<DhItem>) {
-		dhDropCount += 1;
 		const folder = dropped?.[0]?.node ?? null; // the moved root (dropped is NodeRef[])
 		dhFolderChildren = folder
 			? Object.values(folder.children)
@@ -558,10 +425,11 @@
 		dhLockParent = lockNode ? lockNode.parentPath || '(root)' : '(gone)';
 	}
 
+	const recDhDragStart = recordCall('drag-hole.beforeDragStartCallback', dragStartArgs, beforeDhDragStart);
+	const recDhDrop = recordCall('drag-hole.onNodeDrop', dropArgs, onDhDrop);
+
 	function resetDh() {
 		dhData = initialDh();
-		dhDropCount = 0;
-		dhDraggedSize = 0;
 		dhFolderChildren = '';
 		dhLockParent = '';
 	}
@@ -704,17 +572,13 @@
 	let xcSrcRef: Tree<XcItem>;
 	let xcDestRef: Tree<XcItem>;
 	let xcNextId = 300;
-	let xcDropped = $state('');
 	let xcDestChildren = $state('');
 	let xcSrcChildren = $state('');
 	// OUTPUT transform on the SOURCE (toggle): a copy-drop runs it before the input transform,
 	// same- and cross-tree (= web-treeview).
 	let xcIsRedacting = $state(false);
 	const xcRedact = ({ data: d }: { data: XcItem }) => ({ ...d, name: `${d.name} (out)` });
-	let xcSrcDropped = $state('');
-	function onXcSrcDrop({ dropped }: NodeDropContext<XcItem>) {
-		xcSrcDropped = (dropped ?? []).map((r) => r.node?.data?.name ?? '').join(',');
-	}
+	const onXcSrcDrop = recordCall('xtree-src.onNodeDrop', dropArgs);
 
 	// PRUNE the locked file out of the dragged set (leaves it behind on the source).
 	function xcPrune(ctx: DragStartContext<XcItem>): string[] {
@@ -726,10 +590,6 @@
 	const xcMint = ({ data: d }: { data: XcItem }) => ({ ...d, id: xcNextId++ });
 
 	function onXcDrop({ dropped }: NodeDropContext<XcItem>) {
-		xcDropped = (dropped ?? [])
-			.map((r) => r.node?.data?.name ?? '')
-			.filter(Boolean)
-			.join(',');
 		const copyRoot = dropped?.[0]?.node ?? null;
 		xcDestChildren = copyRoot
 			? Object.values(copyRoot.children)
@@ -746,14 +606,14 @@
 			: '';
 	}
 
+	const recXcDrop = recordCall('xtree-dest.onNodeDrop', dropArgs, onXcDrop);
+
 	function resetXc() {
 		xcSrcData = initialXcSrc();
 		xcDestData = initialXcDest();
 		xcNextId = 300;
-		xcDropped = '';
 		xcDestChildren = '';
 		xcSrcChildren = '';
-		xcSrcDropped = '';
 	}
 </script>
 
@@ -768,13 +628,6 @@
 	     every row draggable + droppable (the node defaults, = web-treeview). -->
 	<section data-testid="section-single">
 		<h2>Single-Tree Drag</h2>
-		<div class="drop-state">
-			<span>count: <b data-testid="single-drop-count">{singleDrop.count}</b></span>
-			<span>dragged: <b data-testid="single-drop-dragged">{singleDrop.dragged}</b></span>
-			<span>target: <b data-testid="single-drop-target">{singleDrop.target}</b></span>
-			<span>pos: <b data-testid="single-drop-position">{singleDrop.position}</b></span>
-			<span>op: <b data-testid="single-drop-operation">{singleDrop.operation}</b></span>
-		</div>
 		<div class="tree-box">
 			<Tree
 				treeId="single"
@@ -798,14 +651,6 @@
 	<section data-testid="section-two-trees">
 		<h2>Two-Tree Drag (Source → Target)</h2>
 		<button data-testid="two-trees-reset" onclick={resetTwoTrees}>Reset</button>
-		<div class="drop-state">
-			<span>count: <b data-testid="two-trees-drop-count">{twoTreesDrop.count}</b></span>
-			<span>tree: <b data-testid="two-trees-drop-tree">{twoTreesDrop.tree}</b></span>
-			<span>dragged: <b data-testid="two-trees-drop-dragged">{twoTreesDrop.dragged}</b></span>
-			<span>target: <b data-testid="two-trees-drop-target">{twoTreesDrop.target}</b></span>
-			<span>pos: <b data-testid="two-trees-drop-position">{twoTreesDrop.position}</b></span>
-			<span>op: <b data-testid="two-trees-drop-operation">{twoTreesDrop.operation}</b></span>
-		</div>
 		<div class="two-trees">
 			<div class="tree-box" data-testid="two-trees-source-box">
 				<h3>Source</h3>
@@ -843,7 +688,7 @@
 					dragDropMode="both"
 					getIsDraggableCallback={() => true}
 					getIsDropAllowedCallback={() => true}
-					onNodeDrop={onTargetDrop}
+					onNodeDrop={recTargetDrop}
 				>
 					{#snippet nodeTemplate(node: LTreeNode<Item>)}
 						<span data-testid="target-node-{node.path}">{node.data?.name}</span>
@@ -858,11 +703,6 @@
 
 	<section data-testid="section-restricted-member">
 		<h2>Restricted via allowedDropPositionsMember</h2>
-		<div class="drop-state">
-			<span>count: <b data-testid="r-member-drop-count">{restrictedMemberDrop.count}</b></span>
-			<span>target: <b data-testid="r-member-drop-target">{restrictedMemberDrop.target}</b></span>
-			<span>pos: <b data-testid="r-member-drop-position">{restrictedMemberDrop.position}</b></span>
-		</div>
 		<div class="tree-box">
 			<Tree
 				treeId="restricted-member"
@@ -894,15 +734,6 @@
 	<section data-testid="section-restricted-callback">
 		<h2>Restricted via getAllowedDropPositionsCallback</h2>
 		<p class="hint">Odd id → ['before'], Even id → ['child'].</p>
-		<div class="drop-state">
-			<span>count: <b data-testid="r-callback-drop-count">{restrictedCallbackDrop.count}</b></span>
-			<span
-				>target: <b data-testid="r-callback-drop-target">{restrictedCallbackDrop.target}</b></span
-			>
-			<span
-				>pos: <b data-testid="r-callback-drop-position">{restrictedCallbackDrop.position}</b></span
-			>
-		</div>
 		<div class="tree-box">
 			<Tree
 				treeId="restricted-callback"
@@ -929,12 +760,6 @@
 
 	<section data-testid="section-copy">
 		<h2>Ctrl-Drag Copy (isCopyAllowed=true)</h2>
-		<div class="drop-state">
-			<span>count: <b data-testid="copy-drop-count">{copyDrop.count}</b></span>
-			<span>dragged: <b data-testid="copy-drop-dragged">{copyDrop.dragged}</b></span>
-			<span>target: <b data-testid="copy-drop-target">{copyDrop.target}</b></span>
-			<span>op: <b data-testid="copy-drop-operation">{copyDrop.operation}</b></span>
-		</div>
 		<div class="tree-box">
 			<Tree
 				treeId="copy"
@@ -962,10 +787,6 @@
 		<h2>Multi-Drag (selectionMode='multiple')</h2>
 		<button data-testid="multi-reset" onclick={resetMulti}>Reset</button>
 		<div class="drop-state">
-			<span>count: <b data-testid="multi-drop-count">{multiDrop.count}</b></span>
-			<span>dragged: <b data-testid="multi-drop-dragged">{multiDrop.dragged}</b></span>
-			<span>target: <b data-testid="multi-drop-target">{multiDrop.target}</b></span>
-			<span>pos: <b data-testid="multi-drop-position">{multiDrop.position}</b></span>
 			<span>hi.size: <b data-testid="multi-highlighted-size">{multiHighlighted.size}</b></span>
 			<span>hi.sorted: <b data-testid="multi-highlighted-sorted">{multiHighlightedSorted}</b></span>
 			<span>focused: <b data-testid="multi-focused-path">{multiFocused?.path ?? ''}</b></span>
@@ -1001,8 +822,6 @@
 		<h2>Multi-Drag with a locked node (isDraggable=false)</h2>
 		<button data-testid="locked-reset" onclick={resetLocked}>Reset</button>
 		<div class="drop-state">
-			<span>count: <b data-testid="locked-drop-count">{lockedDrop.count}</b></span>
-			<span>dragged: <b data-testid="locked-drop-dragged">{lockedDrop.dragged}</b></span>
 			<span>hi.size: <b data-testid="locked-highlighted-size">{lockedHighlighted.size}</b></span>
 		</div>
 		<div class="tree-box">
@@ -1034,12 +853,6 @@
 
 	<section data-testid="section-touch">
 		<h2>Touch Drag</h2>
-		<div class="drop-state">
-			<span>count: <b data-testid="touch-drop-count">{touchDrop.count}</b></span>
-			<span>dragged: <b data-testid="touch-drop-dragged">{touchDrop.dragged}</b></span>
-			<span>target: <b data-testid="touch-drop-target">{touchDrop.target}</b></span>
-			<span>pos: <b data-testid="touch-drop-position">{touchDrop.position}</b></span>
-		</div>
 		<div class="tree-box">
 			<Tree
 				treeId="touch"
@@ -1066,10 +879,6 @@
 		<h2>beforeDragStartCallback (prune / augment / veto)</h2>
 		<button data-testid="bd-reset" onclick={resetBd}>Reset</button>
 		<div class="drop-state">
-			<span>drop.count: <b data-testid="bd-drop-count">{bdDrop.count}</b></span>
-			<span>drop.dragged: <b data-testid="bd-drop-dragged">{bdDrop.dragged}</b></span>
-			<span>start.count: <b data-testid="bd-start-count">{bdStartCount}</b></span>
-			<span>last.set: <b data-testid="bd-last-set">{bdLastSet}</b></span>
 			<span>hi.size: <b data-testid="bd-highlighted-size">{bdHighlighted.size}</b></span>
 		</div>
 		<div class="tree-box">
@@ -1090,7 +899,7 @@
 				selectedNodeClass="stv__node-content--selected-bold"
 				bind:focusedNode={bdFocused}
 				bind:selectedPaths={bdHighlighted}
-				beforeDragStartCallback={beforeBdDragStart}
+				beforeDragStartCallback={recBdDragStart}
 				onNodeDragStart={onBdDragStart}
 				onNodeDrop={onBdDrop}
 			>
@@ -1105,8 +914,6 @@
 		<h2>Tree-level drop zone + content-addressed routing</h2>
 		<button data-testid="produce-reset" onclick={resetProduce}>Reset</button>
 		<div class="drop-state">
-			<span>drop.count: <b data-testid="produce-drop-count">{produceDrop.count}</b></span>
-			<span>routed: <b data-testid="produce-routed">{produceRouted}</b></span>
 			<span>hi.size: <b data-testid="produce-highlighted-size">{produceHighlighted.size}</b></span>
 		</div>
 		<div class="tree-box">
@@ -1175,8 +982,6 @@
 		<h2>Drag leaves a locked descendant behind (beforeDragStart → moveNodes hole)</h2>
 		<button data-testid="dh-reset" onclick={resetDh}>Reset</button>
 		<div class="drop-state">
-			<span>drop.count: <b data-testid="dh-drop-count">{dhDropCount}</b></span>
-			<span>dragged.size: <b data-testid="dh-dragged-size">{dhDraggedSize}</b></span>
 			<span>folder.children: <b data-testid="dh-folder-children">{dhFolderChildren}</b></span>
 			<span>lock.parent: <b data-testid="dh-lock-parent">{dhLockParent}</b></span>
 		</div>
@@ -1196,8 +1001,8 @@
 				getIsDropAllowedCallback={() => true}
 				clickBehavior="select"
 				selectionMode="multiple"
-				beforeDragStartCallback={beforeDhDragStart}
-				onNodeDrop={onDhDrop}
+				beforeDragStartCallback={recDhDragStart}
+				onNodeDrop={recDhDrop}
 			>
 				{#snippet nodeTemplate(node: LTreeNode<DhItem>)}
 					<span data-testid="dh-node-{node.path}">{node.data?.name}</span>
@@ -1266,10 +1071,8 @@
 		<h2>cross-tree AUTO-copy (library places, no consumer loop)</h2>
 		<button data-testid="xc-reset" onclick={resetXc}>Reset</button>
 		<div class="drop-state">
-			<span>dropped: <b data-testid="xc-dropped">{xcDropped}</b></span>
 			<span>dest.copy.children: <b data-testid="xc-dest-children">{xcDestChildren}</b></span>
 			<span>src.children: <b data-testid="xc-src-children">{xcSrcChildren}</b></span>
-			<span>src.dropped: <b data-testid="xc-src-dropped">{xcSrcDropped}</b></span>
 			<label><input type="checkbox" data-testid="xc-redact" bind:checked={xcIsRedacting} /> source output transform</label>
 		</div>
 		<div class="two-trees">
@@ -1314,7 +1117,7 @@
 					getIsDropAllowedCallback={() => true}
 					beforeDropCallback={xcForceCopy}
 					nodeInputTransformationCallback={xcMint}
-					onNodeDrop={onXcDrop}
+					onNodeDrop={recXcDrop}
 				>
 					{#snippet nodeTemplate(node: LTreeNode<XcItem>)}
 						<span data-testid="xc-dest-node-{node.path}">{node.data?.name}</span>
@@ -1323,6 +1126,7 @@
 			</div>
 		</div>
 	</section>
+	<pre data-testid="drag-drop-log"></pre>
 </main>
 
 <style>
