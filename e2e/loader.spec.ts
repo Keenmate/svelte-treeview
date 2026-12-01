@@ -61,10 +61,8 @@ test.describe('loader', () => {
 		await expect(overlay(page, 'plain').locator('.stv__loader')).toHaveCount(1);
 	});
 
-	test('no window.components at all: the snippet and the default loader still work', async ({ page }) => {
+	test('no window.components at all: the snippet and the default loader still work', async ({ page, pageErrors }) => {
 		// Apps that never touch the suite's page hooks must lose nothing.
-		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(String(error)));
 		await page.evaluate(() => {
 			const w = window as any;
 			delete w.components;
@@ -73,7 +71,7 @@ test.describe('loader', () => {
 		});
 		await expect(overlay(page, 'plain').locator('.stv__loader')).toHaveCount(1);
 		await expect(overlay(page, 'snippet').locator('.my-snippet')).toHaveText('wait');
-		expect(errors).toEqual([]);
+		expect(pageErrors).toEqual([]);
 	});
 
 	test('the loadingPlaceholder snippet beats the page hook', async ({ page }) => {
