@@ -515,7 +515,7 @@ function isFolder(item: TreeItem): item is FolderItem {
 
 STRICT NULL CHECKS
 ------------------
-Handle nullable data (ctx.node can be null cross-tree/after-cut; ctx.node.data can be null):
+Handle nullable data (ctx.node can be null after a cut; ctx.node.data can be null):
 
 onNodeClick={(ctx) => {
   // ctx.node and ctx.node.data can both be null

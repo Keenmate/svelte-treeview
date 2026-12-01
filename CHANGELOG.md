@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Added — drops from outside the tree: `isExternalDropEnabled` + `onExternalDrop` (2026-11-30, = web-treeview)
+
+- Since rc18 the tree's drag is a pointer drag, which never leaves its page — and nothing from outside could be dropped on a tree. `isExternalDropEnabled` (default `false`) accepts native browser drops: files from the desktop, text, a link or HTML from another page or app. `onExternalDrop(ctx)` gets `{ target, position, external: { types, files, data }, event }` (`target` null = the tree root; `data` = every non-file type's string) — the library inserts nothing. The drop lands on the node under the pointer (its allowed positions apply, floating pads too), else the tree root; the usual glow / pads / empty-zone visuals show while dragging over. `getIsExternalDropAllowedCallback(ctx)` can refuse by target or type (only `ctx.types` is known before the drop). Off while `dragDropMode` is `'none'`, disabled or read-only. New types `ExternalDropData`, `ExternalDragOverContext`, `ExternalDropContext`. Guarded by e2e/external-drop.spec.ts + /test/external-drop.
+
+### Changed — the `shouldHighlightOnPageDrag` state is `drop-active` (2026-11-30, = web-treeview / web-dropzone)
+
+- Core rc26 renamed the page-drag highlight state from "armed" to `drop-active`; web-treeview and web-dropzone follow it, and so does this mirror: `.stv__container--armed` → **`.stv__container--drop-active`**, `data-armed` → **`data-drop-active`**, `controller.isArmed` → **`controller.isDropActive`**, `--stv-drop-placeholder-bg-armed` / `-border-color-armed` → **`--stv-drop-placeholder-bg-drop-active`** / **`-border-color-drop-active`**. Guarded by e2e/highlight-on-page-drag.spec.ts.
+
+### Fixed — a cross-tree drop's node refs came from the wrong tree (2026-11-30, both libraries)
+
+- For a node dragged in from another tree, `onNodeDrop` / `beforeDropCallback` built `ctx.dragged[]` by looking the source paths up in the **target** tree. You got `node: null`, or — when the target has a node at the same path (`"1"`, `"1.2"`, …) — an unrelated node of the target tree. `ctx.source.parent` / `.siblings` were looked up the same way. Every ref of a cross-tree drop is now built by the tree that owns the node (through the tree registry): the live source node, its parent and its siblings — as web-treeview already did for `dragged`. Guarded by e2e/event-context.spec.ts (the target tree now shares paths with the source).
+- How event refs behave is now documented (usage.md → "Event refs are live"): they are the tree's own nodes, not copies — read them during the callback, change data through `updateNode()` / `moveNode()` / `removeNode()`, and keep the `path` (or your id) rather than the node.
+
 ### Fixed — a copy-drop skipped `nodeOutputTransformationCallback` (2026-11-30, = web-treeview)
 
 - A Ctrl+drag copy (same tree, or across trees with the library placing it) ran only the destination's `nodeInputTransformationCallback`, so data the output transform redacts on Ctrl+C travelled with a dragged copy. A copy-drop now runs the SOURCE tree's output transform first (on a detached snapshot, phase `'output'`), then the input transform — as documented, and as web-treeview does. Guarded by e2e/drag-drop.spec.ts "cross-tree AUTO-copy" (+ the source-transform toggle on /test/drag-drop section-xtree-copy).

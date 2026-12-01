@@ -154,10 +154,25 @@ MANUAL ORDER (the user arranges siblings by hand): isSortingEnabled={false} + or
 HIGHLIGHT ON PAGE DRAG
 ----------------------
 <Tree nodes={[]} dragDropMode="both" shouldHighlightOnPageDrag />
-A node dragged anywhere on the page (any tree) ARMS this tree: .stv__container--armed + data-armed,
-controller.isArmed, and an empty tree shows its drop zone at once (--stv-drop-placeholder-bg-armed /
--border-color-armed). Cleared when the drag ends. Never armed with dragDropMode="none", isDisabled or
+A node dragged anywhere on the page (any tree) makes this tree DROP-ACTIVE: .stv__container--drop-active + data-drop-active,
+controller.isDropActive, and an empty tree shows its drop zone at once (--stv-drop-placeholder-bg-drop-active /
+-border-color-drop-active). Cleared when the drag ends. Never drop-active with dragDropMode="none", isDisabled or
 isReadonly. = web-treeview highlight-on-page-drag.
+
+DROPS FROM OUTSIDE THE TREE (files, text, links, other pages)
+-------------------------------------------------------------
+<Tree {nodes} dragDropMode="both" isExternalDropEnabled
+  getIsExternalDropAllowedCallback={({ types }) => types.includes('Files')}   // optional gate
+  onExternalDrop={({ target, position, external }) => {
+    // target = NodeRef | null (null = tree root); position = 'before' | 'after' | 'child'
+    // external = { types: string[], files: File[], data: Record<string, string> }
+    for (const file of external.files) addRow(file.name, target, position);   // YOU insert
+    const link = external.data['text/uri-list'];                              // text/plain, text/html, …
+  }} />
+Native HTML5 drops only — the tree's own drag is a pointer drag and never leaves its page, so tree nodes
+never arrive this way. Lands on the node under the pointer (allowed positions apply), else the root. The gate
+sees only types until the drop (the browser hides the data). Off with dragDropMode="none", disabled, read-only.
+Same hover visuals as a node drag (glow / floating pads / empty zone). = web-treeview enable-external-drop.
 
 CROSS-TREE DRAG
 ---------------
@@ -167,10 +182,10 @@ CROSS-TREE DRAG
 
   function handleLeftDrop(ctx) {
     // ctx = NodeDropContext { source, target, dragged, dropped, position, operation, event }
-    // Cross-tree: ctx.dropped is null (library only auto-places the LEAD node);
-    // fan out the rest via ctx.dragged.
+    // Cross-tree MOVE: ctx.dropped is null — the library placed nothing; insert copies yourself.
+    // (A cross-tree COPY is placed by the library: ctx.dropped = the copies.)
     for (const ref of ctx.dragged) {
-      // ref.path is the source path; ref.node/parent are null cross-tree
+      // ref.node / parent / siblings = the SOURCE tree's live nodes (read-only; insert a copy)
     }
   }
 
@@ -374,9 +389,11 @@ onNodeDrop each fire ONCE even for a multi-selection. ctx.dragged carries the fu
 top-level set (multi-selection, else [grabbed node]) on ALL three events, same-tree
 AND cross-tree (the source publishes the set on drag start; the target reads it back).
 - Same-tree: dragged refs are live nodes; the library moves/copies the whole set.
-- Cross-tree: the library only auto-places the LEAD node (ctx.source); fan out the
-  rest yourself via ctx.dragged. ctx.dropped is null cross-tree (also null when
-  shouldAutoHandleMove/Copy=false — the consumer inserts).
+- Cross-tree: dragged refs are the SOURCE tree's live nodes (+ their parent / siblings).
+  A copy is placed by the library (ctx.dropped = the copies); a move is yours to place —
+  ctx.dropped is null (also null when shouldAutoHandleMove/Copy=false).
+- All refs are references to the tree's own nodes, not copies: read them during the
+  callback, change data via updateNode / moveNode / removeNode, keep the path.
 
 VISUAL FEEDBACK CLASSES
 -----------------------

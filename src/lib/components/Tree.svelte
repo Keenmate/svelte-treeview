@@ -354,7 +354,7 @@
 	});
 
 	// Highlight on page drag: while the prop is on, follow the page-wide node-drag signal (every
-	// tree's pointer drag publishes its drag set); engine.isArmed derives the armed state.
+	// tree's pointer drag publishes its drag set); engine.isDropActive derives the drop-active state.
 	$effect(() => {
 		if (!engine.shouldHighlightOnPageDrag) return;
 		const unsubscribe = watchNodeDrag((isActive) => {
@@ -565,7 +565,7 @@
 	// Show the drop placeholder either mid-drag (isDropPlaceholderActive) or, when
 	// isEmptyDropPlaceholderShown is set, permanently while the tree is empty.
 	const showEmptyDropPlaceholder = $derived(
-		engine.isDropPlaceholderActive || isEmptyDropPlaceholderShown || engine.isArmed
+		engine.isDropPlaceholderActive || isEmptyDropPlaceholderShown || engine.isDropActive
 	);
 
 	// Focus-on-hover for the permanent empty drop zone: gives the tabbable container
@@ -1007,8 +1007,8 @@
 	class:stv__tree-drop-zone--active={engine.isTreeDropZoneEnabled && engine.isDropPlaceholderActive}
 	class:stv__container--disabled={engine.isDisabled}
 	class:stv__container--readonly={engine.isReadonly}
-	class:stv__container--armed={engine.isArmed}
-	data-armed={engine.isArmed ? '' : undefined}
+	class:stv__container--drop-active={engine.isDropActive}
+	data-drop-active={engine.isDropActive ? '' : undefined}
 	tabindex={engine.isDisabled ? undefined : 0}
 	aria-disabled={engine.isDisabled ? 'true' : undefined}
 	role="tree"
@@ -1023,6 +1023,9 @@
 	data-tree-id={engine.treeId}
 	bind:this={treeContainerRef}
 	onkeydown={handleTreeKeydown}
+	ondragover={(e) => engine.handleExternalDragOver(e)}
+	ondragleave={(e) => engine.handleExternalDragLeave(e, e.currentTarget)}
+	ondrop={(e) => engine.handleExternalDrop(e)}
 	oncontextmenu={(e) => {
 		// The browser's keyboard-initiated `contextmenu` (Shift+F10 / ContextMenu key) targets the
 		// focused container — ours is already open, don't show the native one too.

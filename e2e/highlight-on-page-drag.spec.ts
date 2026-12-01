@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * shouldHighlightOnPageDrag (= web-treeview's highlight-on-page-drag, e2e/highlight-on-page-drag.spec.ts)
  * on /test/highlight-on-page-drag. A node drag anywhere on the page arms every opted-in tree that
- * accepts drops: .stv__container--armed + data-armed + controller.isArmed, and an empty tree shows
+ * accepts drops: .stv__container--drop-active + data-drop-active + controller.isDropActive, and an empty tree shows
  * its drop zone at once. The pointer drag publishes its drag set; the release clears it.
  */
 
@@ -24,9 +24,9 @@ const state = (page: Page, testId: string) =>
 			.find((c: any) => c.treeId === treeId);
 		const zone = el.querySelector('.stv__empty-state');
 		return {
-			armed: el.classList.contains('stv__container--armed'),
-			dataArmed: el.hasAttribute('data-armed'),
-			isArmed: ctrl?.isArmed ?? null,
+			armed: el.classList.contains('stv__container--drop-active'),
+			dataArmed: el.hasAttribute('data-drop-active'),
+			isDropActive: ctrl?.isDropActive ?? null,
 			zone: !!zone?.classList.contains('stv__drop-placeholder'),
 			active: !!zone?.classList.contains('stv__drop-placeholder--active')
 		};
@@ -43,20 +43,20 @@ async function startDrag(page: Page) {
 	await expect.poll(async () => (await state(page, 'armed')).armed).toBe(true);
 }
 
-test('a node drag anywhere arms the opted-in empty tree: class + data-armed + isArmed + its drop zone', async ({ page }) => {
+test('a node drag anywhere makes the opted-in empty tree drop-active: class + data-drop-active + isDropActive + its drop zone', async ({ page }) => {
 	await page.goto(PAGE);
 	await expect(page.getByTestId('source').locator('.stv__node').first()).toBeVisible();
-	expect(await state(page, 'armed')).toMatchObject({ armed: false, dataArmed: false, isArmed: false, zone: false });
+	expect(await state(page, 'armed')).toMatchObject({ armed: false, dataArmed: false, isDropActive: false, zone: false });
 	await startDrag(page);
-	expect(await state(page, 'armed')).toEqual({ armed: true, dataArmed: true, isArmed: true, zone: true, active: false });
-	// not opted in → nothing; dragDropMode="none" / read-only → never armed
+	expect(await state(page, 'armed')).toEqual({ armed: true, dataArmed: true, isDropActive: true, zone: true, active: false });
+	// not opted in → nothing; dragDropMode="none" / read-only → never drop-active
 	expect(await state(page, 'plain')).toMatchObject({ armed: false, zone: false });
 	expect(await state(page, 'locked')).toMatchObject({ armed: false, zone: false });
 	expect(await state(page, 'readonly')).toMatchObject({ armed: false, zone: false });
 	await page.mouse.up();
 });
 
-test('over the zone it is engaged; back on the page it stays armed; the release disarms', async ({ page }) => {
+test('over the zone it is engaged; back on the page it stays drop-active; the release clears it', async ({ page }) => {
 	await startDrag(page);
 	const zone = await center(page, 'armed', '.stv__empty-state');
 	await page.mouse.move(zone.x, zone.y, { steps: 10 });
@@ -66,17 +66,17 @@ test('over the zone it is engaged; back on the page it stays armed; the release 
 	await expect.poll(() => state(page, 'armed')).toMatchObject({ armed: true, zone: true, active: false });
 	await page.mouse.up();
 	await expect.poll(async () => (await state(page, 'armed')).armed).toBe(false);
-	expect(await state(page, 'armed')).toMatchObject({ isArmed: false, zone: false });
+	expect(await state(page, 'armed')).toMatchObject({ isDropActive: false, zone: false });
 });
 
-test('Escape cancels the drag and disarms', async ({ page }) => {
+test('Escape cancels the drag and clears drop-active', async ({ page }) => {
 	await startDrag(page);
 	await page.keyboard.press('Escape');
 	await expect.poll(async () => (await state(page, 'armed')).armed).toBe(false);
 	await page.mouse.up();
 });
 
-test('switching shouldHighlightOnPageDrag off mid-drag disarms at once', async ({ page }) => {
+test('switching shouldHighlightOnPageDrag off mid-drag clears drop-active at once', async ({ page }) => {
 	await startDrag(page);
 	await page.evaluate(() => (window as any).__setHighlightOnPageDrag(false));
 	await expect.poll(async () => (await state(page, 'armed')).armed).toBe(false);

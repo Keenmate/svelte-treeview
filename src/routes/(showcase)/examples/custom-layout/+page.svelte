@@ -6,12 +6,71 @@
 	import Node from '$lib/components/Node.svelte';
 	import type { TreeEngine } from '$lib/core/TreeEngine.svelte.js';
 	import type { LTreeNode } from '$lib/ltree/types.js';
-	import type { DropPosition } from '$lib/ltree/types.js';
-	import { notepadppData, type FileItem } from './notepadpp-data.js';
 	import WindowsExplorer from './WindowsExplorer.svelte';
+	import IosFiles from './IosFiles.svelte';
 	import LogPanel from '../../LogPanel.svelte';
 
-	// ── Sample data ────────────────────────────────────────────────────────
+	// ── CL01–CL05 sample data (= web-treeview's examples-custom-layout.html) ──
+	type FileRow = { id: number; path: string; name: string; size: string };
+	type GitRow = { id: number; path: string; name: string; status: 'new' | 'modified' | 'deleted' | null };
+	type MenuRow = { id: number; path: string; name: string };
+
+	const fileTree: FileRow[] = [
+		{ id: 1, path: '1', name: 'src', size: '' },
+		{ id: 2, path: '1.1', name: 'index.ts', size: '2.4 KB' },
+		{ id: 3, path: '1.2', name: 'app.tsx', size: '5.1 KB' },
+		{ id: 4, path: '1.3', name: 'styles.css', size: '1.8 KB' },
+		{ id: 5, path: '1.4', name: 'utils.ts', size: '3.2 KB' },
+		{ id: 6, path: '2', name: 'tests', size: '' },
+		{ id: 7, path: '2.1', name: 'app.test.ts', size: '4.5 KB' },
+		{ id: 8, path: '2.2', name: 'utils.test.ts', size: '2.1 KB' },
+		{ id: 9, path: '3', name: 'package.json', size: '0.8 KB' },
+		{ id: 10, path: '4', name: 'README.md', size: '1.2 KB' }
+	];
+
+	const gitTree: GitRow[] = [
+		{ id: 1, path: '1', name: 'src', status: null },
+		{ id: 2, path: '1.1', name: 'index.ts', status: 'modified' },
+		{ id: 3, path: '1.2', name: 'app.tsx', status: null },
+		{ id: 4, path: '1.3', name: 'new-feature.ts', status: 'new' },
+		{ id: 5, path: '1.4', name: 'deprecated.ts', status: 'deleted' },
+		{ id: 6, path: '2', name: 'config', status: null },
+		{ id: 7, path: '2.1', name: 'settings.json', status: 'modified' },
+		{ id: 8, path: '2.2', name: 'env.local', status: 'new' },
+		{ id: 9, path: '3', name: 'package.json', status: 'modified' }
+	];
+
+	const menuTree: MenuRow[] = [
+		{ id: 1, path: '1', name: 'Documents' },
+		{ id: 2, path: '1.1', name: 'Report.pdf' },
+		{ id: 3, path: '1.2', name: 'Presentation.pptx' },
+		{ id: 4, path: '1.3', name: 'Notes.txt' },
+		{ id: 5, path: '2', name: 'Images' },
+		{ id: 6, path: '2.1', name: 'photo.jpg' },
+		{ id: 7, path: '2.2', name: 'logo.png' },
+		{ id: 8, path: '3', name: 'Downloads' },
+		{ id: 9, path: '3.1', name: 'installer.exe' },
+		{ id: 10, path: '3.2', name: 'archive.zip' }
+	];
+	const menuFolderCount = menuTree.filter((r) => !r.path.includes('.')).length;
+
+	const fileIcons: Record<string, string> = {
+		ts: '📜', tsx: '⚛️', js: '🟨', css: '🎨',
+		json: '⚙️', md: '📖', html: '🌐',
+		pdf: '📄', pptx: '📊', txt: '📝',
+		jpg: '🖼️', png: '🖼️', exe: '📦', zip: '🗜️'
+	};
+	function getIcon(name: string): string {
+		const parts = name.split('.');
+		const ext = parts.length > 1 ? parts.pop()! : null;
+		return ext ? (fileIcons[ext] || '📄') : '📁';
+	}
+
+	// ── CL04: empty & loading ──
+	let cl04Nodes = $state.raw<MenuRow[]>([]);
+	let isCl04Loading = $state(false);
+
+	// ── CL08–CL10 sample data (the headless layouts) ──
 	const sampleData = [
 		{ id: 1, path: '1', name: 'Documents', icon: '📁', size: '2.4 GB', order: 10 },
 		{ id: 2, path: '1.1', name: 'Work', icon: '💼', size: '1.1 GB', order: 10 },
@@ -32,115 +91,10 @@
 
 	type Item = (typeof sampleData)[0];
 
-	function sortByName({ nodes: items }: { nodes: LTreeNode<Item>[] }) {
-		return [...items].sort((a, b) =>
-			(a.data?.name || '').localeCompare(b.data?.name || '')
-		);
-	}
-
-	function sortFilesByName({ nodes: items }: { nodes: LTreeNode<FileItem>[] }) {
-		return [...items].sort((a, b) =>
-			(a.data?.name || '').localeCompare(b.data?.name || '')
-		);
-	}
-
-	function sortByOrder({ nodes: items }: { nodes: LTreeNode<Item>[] }) {
-		return [...items].sort((a, b) =>
-			(a.data?.order ?? 0) - (b.data?.order ?? 0)
-		);
-	}
-
-	// ── Standard Tree (for comparison) ─────────────────────────────────────
-	let selectedStd = $state<LTreeNode<Item> | null>(null);
-
-	// ── iOS Files Explorer state ──────────────────────────────────────────
-	let filesCurrentPath = $state('Notepad++');
-	let filesHistory = $state<string[]>([]);
-	let filesSelectedFile = $state<LTreeNode<FileItem> | null>(null);
-	let filesShowDetail = $state(false);
-	let filesSortBy = $state<'name' | 'date' | 'size' | 'kind'>('name');
-	let filesSortAsc = $state(true);
-	let filesShowSortMenu = $state(false);
-	let filesSearch = $state('');
-
-	function getFileIcon(node: LTreeNode<FileItem>): string {
-		if (node.data?.isDirectory) return '📁';
-		const ext = node.data?.extension || '';
-		switch (ext) {
-			case '.xml': return '📄';
-			case '.exe': return '⚙️';
-			case '.dll': return '🔧';
-			case '.msix': return '📦';
-			case '.log': return '📝';
-			case '.txt': case '.md': return '📃';
-			case '.ico': return '🖼️';
-			default: return '📄';
-		}
-	}
-
-	function formatSize(bytes: number): string {
-		if (bytes === 0) return '—';
-		if (bytes < 1024) return `${bytes} B`;
-		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-	}
-
-	function formatDate(isoStr: string): string {
-		const d = new Date(isoStr);
-		return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-	}
-
-	function sortFileNodes(nodes: LTreeNode<FileItem>[], sortBy: string, asc: boolean): LTreeNode<FileItem>[] {
-		const sorted = [...nodes].sort((a, b) => {
-			const aDir = a.data?.isDirectory ? 0 : 1;
-			const bDir = b.data?.isDirectory ? 0 : 1;
-			if (aDir !== bDir) return aDir - bDir;
-			let cmp = 0;
-			switch (sortBy) {
-				case 'name':
-					cmp = (a.data?.name || '').localeCompare(b.data?.name || '');
-					break;
-				case 'date':
-					cmp = (a.data?.modified || '').localeCompare(b.data?.modified || '');
-					break;
-				case 'size':
-					cmp = (a.data?.size || 0) - (b.data?.size || 0);
-					break;
-				case 'kind':
-					cmp = (a.data?.extension || '').localeCompare(b.data?.extension || '');
-					break;
-			}
-			return asc ? cmp : -cmp;
-		});
-		return sorted;
-	}
-
-	function navigateToFolder(path: string) {
-		filesHistory = [...filesHistory, filesCurrentPath];
-		filesCurrentPath = path;
-		filesShowSortMenu = false;
-	}
-
-	function navigateBack() {
-		if (filesHistory.length === 0) return;
-		filesCurrentPath = filesHistory[filesHistory.length - 1];
-		filesHistory = filesHistory.slice(0, -1);
-		filesShowSortMenu = false;
-	}
-
-	function navigateToBreadcrumb(index: number) {
-		const segments = filesCurrentPath.split('/');
-		const targetPath = segments.slice(0, index + 1).join('/');
-		if (targetPath === filesCurrentPath) return;
-		filesHistory = [...filesHistory, filesCurrentPath];
-		filesCurrentPath = targetPath;
-		filesShowSortMenu = false;
-	}
-
-	// ── Badge / tag cloud state ────────────────────────────────────────────
+	// ── CL08: badge cloud ──
 	let badgeSelected = $state<string | null>(null);
 
-	// ── Horizontal Token DnD state ──────────────────────────────────────
+	// ── CL10: horizontal tokens (svelte-treeview only) ──
 	let tokenDropLog = $state<string[]>([]);
 	let tokenExpanded = $state(new Set<string>(['1', '2', '3']));
 
@@ -173,7 +127,7 @@
 		tokenExpanded = new Set<string>();
 	}
 
-	// ── Dendrogram state ──────────────────────────────────────────────────
+	// ── CL10: dendrograms (svelte-treeview only) ──
 	let dendroExpanded = $state(new Set<string>(['1', '2', '3']));
 
 	function toggleDendro(path: string) {
@@ -344,22 +298,207 @@
 	</div>
 {/snippet}
 
+
 <header class="example-header">
 	<a href="/" class="back-link">&larr; Back to Examples</a>
-	<h1>Custom Layout (TreeProvider)</h1>
+	<h1>Custom Layouts</h1>
 	<p class="subtitle">
-		Build entirely different UIs on the same core TreeEngine.
-		Compare the standard <code>&lt;Tree&gt;</code> with custom layouts using <code>&lt;TreeProvider&gt;</code>.
+		Custom node templates, badges, header / footer and empty / loading slots, icon sets, two
+		file-explorer clones and headless layouts on the same tree engine.
 	</p>
 	<RenderModeSwitch />
 </header>
 
 <!-- ================================================================== -->
-<!-- 0. Windows File Explorer clone                                     -->
+<!-- CL01 · Custom Node Template                                        -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL01 · 🪟 Windows File Explorer</h2>
-	<p class="description">
+	<h2>CL01 · Custom Node Template</h2>
+	<p>
+		Use the <code>nodeTemplate</code> snippet to render custom markup for each tree node. It
+		receives <code>(node, ctx)</code>: the <code>LTreeNode</code> and the render state
+		(<code>isExpanded</code>, <code>level</code>, &hellip;), and renders the content of
+		<code>.stv__node-content</code>. This example shows file-type icons and sizes.
+	</p>
+
+	<div class="tree-container" data-testid="cl01-tree">
+		<Tree nodes={fileTree} displayValueMember="name" expandLevel={2} iconSet="plus-minus" {...getTreeProps()}>
+			{#snippet nodeTemplate(node: LTreeNode<FileRow>)}
+				<div class="custom-node">
+					<span class="file-icon">{getIcon(node.data?.name ?? '')}</span>
+					<span class="name">{node.data?.name}</span>
+					{#if node.data?.size}<span class="file-size">{node.data.size}</span>{/if}
+				</div>
+			{/snippet}
+		</Tree>
+	</div>
+
+	<div class="code-block" data-language="svelte">
+<pre>{`<Tree nodes={fileTree} displayValueMember="name" expandLevel={2}>
+  {#snippet nodeTemplate(node)}
+    <div class="custom-node">
+      <span class="file-icon">{getIcon(node.data?.name)}</span>
+      <span class="name">{node.data?.name}</span>
+      {#if node.data?.size}<span class="file-size">{node.data.size}</span>{/if}
+    </div>
+  {/snippet}
+</Tree>`}</pre>
+	</div>
+</div>
+
+<!-- ================================================================== -->
+<!-- CL02 · Status Badges                                               -->
+<!-- ================================================================== -->
+<div class="card">
+	<h2>CL02 · Status Badges</h2>
+	<p>
+		The same <code>nodeTemplate</code> snippet can add dynamic badges that reflect per-node state
+		(new, modified, deleted) &mdash; here a git-style status column.
+	</p>
+
+	<div class="tree-container" data-testid="cl02-tree">
+		<Tree nodes={gitTree} displayValueMember="name" expandLevel={2} iconSet="arrow" {...getTreeProps()}>
+			{#snippet nodeTemplate(node: LTreeNode<GitRow>)}
+				<div class="custom-node">
+					<span class="file-icon">{getIcon(node.data?.name ?? '')}</span>
+					<span class="name">{node.data?.name}</span>
+					{#if node.data?.status}
+						<span class="node-badge badge-{node.data.status}">{node.data.status.toUpperCase()}</span>
+					{/if}
+				</div>
+			{/snippet}
+		</Tree>
+	</div>
+</div>
+
+<!-- ================================================================== -->
+<!-- CL03 · Header & Footer Slots                                       -->
+<!-- ================================================================== -->
+<div class="card">
+	<h2>CL03 · Header &amp; Footer Slots</h2>
+	<p>
+		Add custom chrome above and below the rows with the <code>treeHeader</code> and
+		<code>treeFooter</code> snippets.
+	</p>
+
+	<div class="tree-container" data-testid="cl03-tree">
+		<Tree nodes={menuTree} displayValueMember="name" expandLevel={1} iconSet="triangle" {...getTreeProps()}>
+			{#snippet treeHeader()}
+				<div class="cl-header">
+					<span>📁</span>
+					<strong>File Browser</strong>
+					<span class="cl-header__count">{menuTree.length} items</span>
+				</div>
+			{/snippet}
+			{#snippet treeFooter()}
+				<div class="cl-footer">{menuFolderCount} folders · {menuTree.length - menuFolderCount} files</div>
+			{/snippet}
+		</Tree>
+	</div>
+
+	<div class="code-block" data-language="svelte">
+<pre>{`<Tree nodes={menuTree} displayValueMember="name">
+  {#snippet treeHeader()}<div class="my-header">📁 File Browser</div>{/snippet}
+  {#snippet treeFooter()}<div class="my-footer">3 folders · 7 files</div>{/snippet}
+</Tree>`}</pre>
+	</div>
+</div>
+
+<!-- ================================================================== -->
+<!-- CL04 · Empty & Loading States                                      -->
+<!-- ================================================================== -->
+<div class="card">
+	<h2>CL04 · Empty &amp; Loading States</h2>
+	<p>
+		Customize what appears when the tree has no data (the <code>noData</code> snippet) or is
+		loading (the <code>loadingPlaceholder</code> snippet + the <code>isLoading</code> prop).
+	</p>
+
+	<div class="controls">
+		<button onclick={() => { isCl04Loading = false; cl04Nodes = []; }}>Show Empty State</button>
+		<button onclick={() => { isCl04Loading = true; }}>Show Loading State</button>
+		<button class="btn-outline" onclick={() => { isCl04Loading = false; cl04Nodes = menuTree; }}>Load Data</button>
+	</div>
+
+	<div class="tree-container" data-testid="cl04-tree">
+		<Tree nodes={cl04Nodes} displayValueMember="name" expandLevel={2} isLoading={isCl04Loading} {...getTreeProps()}>
+			{#snippet noData()}
+				<div class="empty-state">
+					<div class="icon">🍃</div>
+					<p>No items to display</p>
+					<p class="empty-state__hint">Add some data to get started</p>
+				</div>
+			{/snippet}
+			{#snippet loadingPlaceholder()}
+				<div class="loading-state">
+					<div class="spinner"></div>
+					<span>Loading tree data...</span>
+				</div>
+			{/snippet}
+		</Tree>
+	</div>
+
+	<div class="code-block" data-language="svelte">
+<pre>{`<Tree nodes={rows} isLoading={isLoading}>
+  {#snippet noData()}<div class="empty-state">🍃 No items</div>{/snippet}
+  {#snippet loadingPlaceholder()}
+    <div class="loading-state"><span class="spinner"></span> Loading…</div>
+  {/snippet}
+</Tree>
+
+isLoading = true;   // show the loading template
+isLoading = false;
+rows = [];          // empty → the noData snippet
+rows = someRows;    // populated → the tree`}</pre>
+	</div>
+</div>
+
+<!-- ================================================================== -->
+<!-- CL05 · Toggle-Icon Modes & Icon Sets                               -->
+<!-- ================================================================== -->
+<div class="card">
+	<h2>CL05 · Toggle-Icon Modes &amp; Icon Sets</h2>
+	<p>
+		The disclosure glyph is driven by <code>iconSet</code> (<code>chevron</code> |
+		<code>triangle</code> | <code>plus-minus</code> | <code>arrow</code>) plus
+		<code>toggleIconMode</code> (<code>rotate</code> = one glyph that rotates 90&deg;, or
+		<code>swap</code> = two glyphs). Leaf rows can carry a class glyph via
+		<code>leafIconClass</code> (e.g. FontAwesome, loaded by the page); per-node icons go through
+		<code>iconMember</code> / <code>renderIconCallback</code>.
+	</p>
+
+	<h3 class="mt-1">Built-in icon sets (no FontAwesome)</h3>
+	<div class="grid" style="--grid-min: 260px; --grid-gap: 1.5rem;">
+		{#each [
+			{ set: 'chevron', label: 'chevron (default, rotate)' },
+			{ set: 'triangle', label: 'triangle' },
+			{ set: 'plus-minus', label: 'plus-minus' },
+			{ set: 'arrow', label: 'arrow' }
+		] as const as entry (entry.set)}
+			<div>
+				<p class="demo-label">{entry.label}</p>
+				<div class="tree-container" data-testid="cl05-{entry.set}">
+					<Tree nodes={menuTree} displayValueMember="name" expandLevel={2} iconSet={entry.set} {...getTreeProps()} />
+				</div>
+			</div>
+		{/each}
+	</div>
+
+	<div class="code-block mt-1" data-language="svelte">
+<pre>{`<!-- Built-in — no FontAwesome needed -->
+<Tree iconSet="triangle" ... />
+
+<!-- Swap mode — the set's expand / collapse glyph pair -->
+<Tree iconSet="plus-minus" toggleIconMode="swap" ... />`}</pre>
+	</div>
+</div>
+
+<!-- ================================================================== -->
+<!-- CL06 · Windows File Explorer                                       -->
+<!-- ================================================================== -->
+<div class="card">
+	<h2>CL06 · Windows File Explorer</h2>
+	<p>
 		A near-complete Windows File Explorer where <strong>both panes are
 		<code>&lt;Tree&gt;</code></strong> with custom <code>nodeTemplate</code> renderers: the
 		left is the folder nav tree, the right is a flat <code>&lt;Tree&gt;</code> rendering the
@@ -378,241 +517,62 @@
 </div>
 
 <!-- ================================================================== -->
-<!-- 1. Standard <Tree> for comparison                                  -->
+<!-- CL07 · iOS Files Explorer (headless)                               -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL02 · 1. Standard &lt;Tree&gt; (reference)</h2>
-	<p class="description">
-		This is the default <code>&lt;Tree&gt;</code> component rendering. Everything below uses the same
-		data but renders it differently via <code>&lt;TreeProvider&gt;</code>.
-	</p>
-	<div class="tree-container tree-container-tall">
-		<Tree
-			nodes={sampleData}
-			idMember="id"
-			pathMember="path"
-			sortCallback={sortByName}
-			isSorted={true}
-			expandLevel={3}
-			bind:focusedNode={selectedStd}
-			{...getTreeProps()}
-		>
-			{#snippet nodeTemplate(node: any)}
-				<span>{node.data?.icon} {node.data?.name}</span>
-			{/snippet}
-		</Tree>
-	</div>
-	{#if selectedStd}
-		<div class="output">
-			<p class="output-label">Selected:</p>
-			<p>{selectedStd.data?.icon} {selectedStd.data?.name} &mdash; {selectedStd.path}</p>
-		</div>
-	{/if}
-</div>
-
-<!-- ================================================================== -->
-<!-- 2. iOS Files Explorer                                              -->
-<!-- ================================================================== -->
-<div class="card">
-	<h2>CL03 · 2. iOS Files Explorer (custom layout)</h2>
-	<p class="description">
-		A realistic iOS Files-style mobile explorer powered by <code>&lt;TreeProvider&gt;</code>
-		with 120+ real Notepad++ files. Drill into folders, sort, and tap files for details.
+	<h2>CL07 · iOS Files Explorer (headless <code>&lt;TreeProvider&gt;</code>)</h2>
+	<p>
+		This whole UI renders <strong>without</strong> <code>&lt;Tree&gt;</code>. One headless
+		<code>&lt;TreeProvider&gt;</code> owns the hierarchy (138 real Notepad++ files, paths
+		separated by <code>/</code>); its <code>children</code> snippet draws the iOS phone frame,
+		nav, search, sort, breadcrumbs, file list and detail sheet. Drill into folders, search the
+		current folder and everything below it, sort, and tap a file for its details.
 	</p>
 
-	<TreeProvider
-		nodes={notepadppData}
-		idMember="id"
-		pathMember="path"
-		sortCallback={sortFilesByName}
-		isSorted={true}
-		expandLevel={99}
-		treePathSeparator="/"
-	>
-		{#snippet children(ctrl: any)}
-			{@const allChildren = sortFileNodes(ctrl.getChildren(filesCurrentPath), filesSortBy, filesSortAsc)}
-			{@const currentChildren = filesSearch
-				? allChildren.filter(n => (n.data?.name || '').toLowerCase().includes(filesSearch.toLowerCase()))
-				: allChildren}
-			{@const pathSegments = filesCurrentPath.split('/')}
-			{@const currentFolderName = pathSegments[pathSegments.length - 1]}
+	<div class="grid-2" style="align-items: start">
+		<IosFiles />
 
-			<div class="ios-phone-frame">
-				<!-- Status bar -->
-				<div class="ios-status-bar">
-					<span>9:41</span>
-					<span class="ios-status-icons">📶 📡 🔋</span>
-				</div>
-
-				<!-- Nav bar -->
-				<div class="ios-navbar">
-					<button class="ios-nav-btn ios-nav-back" disabled={filesHistory.length === 0}
-						onclick={() => navigateBack()}>
-						{#if filesHistory.length > 0}‹ Back{/if}
-					</button>
-					<span class="ios-nav-title">{currentFolderName}</span>
-					<button class="ios-nav-btn" onclick={() => { filesShowSortMenu = !filesShowSortMenu; }}>
-						⇅
-					</button>
-				</div>
-
-				<!-- Search bar -->
-				<div class="ios-search-bar">
-					<div class="ios-search-field">
-						<span class="ios-search-icon">🔍</span>
-						<input
-							type="text"
-							class="ios-search-input"
-							placeholder="Search"
-							bind:value={filesSearch}
-						/>
-						{#if filesSearch}
-							<button class="ios-search-clear" onclick={() => { filesSearch = ''; }}>✕</button>
-						{/if}
-					</div>
-				</div>
-
-				<!-- Sort dropdown -->
-				{#if filesShowSortMenu}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<div class="ios-sort-overlay" onclick={() => { filesShowSortMenu = false; }}></div>
-					<div class="ios-sort-menu">
-						{#each [
-							{ key: 'name', label: 'Name' },
-							{ key: 'date', label: 'Date' },
-							{ key: 'size', label: 'Size' },
-							{ key: 'kind', label: 'Kind' }
-						] as opt (opt.key)}
-							<button class="ios-sort-option"
-								class:ios-sort-active={filesSortBy === opt.key}
-								onclick={() => {
-									if (filesSortBy === opt.key) {
-										filesSortAsc = !filesSortAsc;
-									} else {
-										filesSortBy = opt.key as typeof filesSortBy;
-										filesSortAsc = true;
-									}
-									filesShowSortMenu = false;
-								}}
-							>
-								<span>{opt.label}</span>
-								{#if filesSortBy === opt.key}
-									<span class="ios-sort-check">{filesSortAsc ? '↑' : '↓'}</span>
-								{/if}
-							</button>
-						{/each}
-					</div>
-				{/if}
-
-				<!-- Breadcrumbs -->
-				{#if pathSegments.length > 1}
-					<div class="ios-breadcrumbs">
-						{#each pathSegments as segment, i}
-							{#if i > 0}<span class="ios-breadcrumb-sep">›</span>{/if}
-							<button class="ios-breadcrumb"
-								class:ios-breadcrumb-active={i === pathSegments.length - 1}
-								onclick={() => navigateToBreadcrumb(i)}>
-								{segment}
-							</button>
-						{/each}
-					</div>
-				{/if}
-
-				<!-- File list -->
-				<div class="ios-file-list">
-					{#each currentChildren as node (node.id)}
-						<button class="ios-file-row" onclick={() => {
-							if (node.data?.isDirectory) {
-								navigateToFolder(node.path);
-							} else {
-								filesSelectedFile = node;
-								filesShowDetail = true;
-							}
-						}}>
-							<span class="ios-file-icon">{getFileIcon(node)}</span>
-							<div class="ios-file-info">
-								<span class="ios-file-name">{node.data?.name}</span>
-								<span class="ios-file-meta">
-									{#if node.data?.isDirectory}
-										{ctrl.getChildren(node.path).length} items
-									{:else}
-										{formatSize(node.data?.size ?? 0)} · {formatDate(node.data?.modified ?? '')}
-									{/if}
-								</span>
-							</div>
-							{#if node.data?.isDirectory}
-								<span class="ios-file-chevron">›</span>
-							{/if}
-						</button>
-					{:else}
-						<div class="ios-file-empty">This folder is empty</div>
-					{/each}
-				</div>
-
-				<!-- Footer -->
-				<div class="ios-footer">{currentChildren.length} items</div>
+		<div class="card">
+			<h3>One controller, your markup</h3>
+			<p>
+				<code>&lt;TreeProvider&gt;</code> builds the same <code>TreeEngine</code> as
+				<code>&lt;Tree&gt;</code> and hands it to its <code>children</code> snippet &mdash; Svelte
+				re-renders whatever reads it.
+			</p>
+			<div class="note">
+				<div class="note-title">No tree rows used</div>
+				Everything visible is the snippet's own markup; the engine only answers questions.
 			</div>
-
-			<!-- Detail bottom sheet -->
-			{#if filesShowDetail && filesSelectedFile}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<div class="ios-overlay" onclick={() => { filesShowDetail = false; }}></div>
-				<div class="ios-detail-sheet">
-					<div class="ios-detail-handle"></div>
-					<div class="ios-detail-header">
-						<span class="ios-detail-icon">{getFileIcon(filesSelectedFile)}</span>
-						<span>{filesSelectedFile.data?.name}</span>
-					</div>
-					<div class="ios-detail-rows">
-						<div class="ios-detail-row">
-							<span>Kind</span>
-							<span>{filesSelectedFile.data?.extension || 'Document'}</span>
-						</div>
-						<div class="ios-detail-row">
-							<span>Size</span>
-							<span>{formatSize(filesSelectedFile.data?.size ?? 0)}</span>
-						</div>
-						<div class="ios-detail-row">
-							<span>Modified</span>
-							<span>{formatDate(filesSelectedFile.data?.modified ?? '')}</span>
-						</div>
-						<div class="ios-detail-row">
-							<span>Path</span>
-							<span class="ios-detail-path">{filesSelectedFile.data?.path}</span>
-						</div>
-					</div>
-					<button class="ios-detail-done" onclick={() => { filesShowDetail = false; }}>Done</button>
-				</div>
-			{/if}
-		{/snippet}
-	</TreeProvider>
+			<h3>Controller APIs used</h3>
+			<ul>
+				<li><code>ctrl.getChildren(path)</code> &mdash; folder contents</li>
+				<li><code>ctrl.flatNodesToRender</code> &mdash; all nodes (deep search)</li>
+				<li><code>node.data</code> &mdash; original user data</li>
+				<li><code>node.path</code> &mdash; LTree path</li>
+			</ul>
+			<p>
+				web-treeview's page renders the same phone from a headless <code>TreeViewState</code>,
+				with a Vanilla / lit-html toggle (web-treeview only).
+			</p>
+		</div>
+	</div>
 </div>
 
 <!-- ================================================================== -->
-<!-- 4. Badge / tag cloud                                               -->
+<!-- CL08 · Badge Cloud (headless)                                      -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL04 · 4. Badge Cloud (custom layout)</h2>
-	<p class="description">
-		All leaf nodes rendered as badges in a tag cloud. Hover shows the full path.
-		Built with <code>&lt;TreeProvider&gt;</code> &mdash; the controller's
-		<code>tree.visibleFlatNodes</code> provides the flat node list.
+	<h2>CL08 · Badge Cloud (headless)</h2>
+	<p>
+		All leaf nodes rendered as badges in a tag cloud; hover shows the path. The controller's
+		<code>flatNodesToRender</code> provides the node list (everything expanded), sorted by name.
 	</p>
 
-	<TreeProvider
-		nodes={sampleData}
-		idMember="id"
-		pathMember="path"
-		sortCallback={sortByName}
-		isSorted={true}
-		expandLevel={99}
-	>
-		{#snippet children(ctrl: any)}
-			{@const leaves = ctrl.tree.visibleFlatNodes.filter((n: any) => !n.hasChildren)}
-			<div class="badge-cloud">
-				{#each leaves as node (node.id)}
+	<TreeProvider nodes={sampleData} displayValueMember="name" expandLevel={99}>
+		{#snippet children(ctrl: TreeEngine<Item>)}
+			{@const leaves = ctrl.flatNodesToRender.filter((n) => !n.hasChildren)}
+			<div class="badge-cloud" data-testid="badge-cloud">
+				{#each leaves as node (node.path)}
 					<button
 						class="cloud-badge"
 						class:cloud-badge--active={badgeSelected === node.path}
@@ -628,7 +588,7 @@
 			{#if badgeSelected}
 				{@const node = ctrl.getNodeByPath(badgeSelected)}
 				{#if node}
-					<div class="output">
+					<div class="output" data-testid="badge-output">
 						<p class="output-label">Selected badge:</p>
 						<p>{node.data?.icon} {node.data?.name} &mdash; path: {node.path}, size: {node.data?.size}</p>
 					</div>
@@ -639,113 +599,52 @@
 </div>
 
 <!-- ================================================================== -->
-<!-- 3b. Horizontal Token DnD                                           -->
+<!-- CL09 · Controller API (headless)                                   -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL05 · 3. Horizontal Tokens (drag-and-drop)</h2>
-	<p class="description">
-		Nodes as <strong>pill tokens</strong> in nested flex-wrap groups.
-		Click a folder token to expand/collapse its children into a bordered sub-group.
-		Drag a token, hover another to see <strong>Before / After / Child</strong> drop-zone pills.
+	<h2>CL09 · Controller API (headless)</h2>
+	<p>
+		The controller's methods and state, used directly: <code>expandAll</code>,
+		<code>collapseAll</code>, <code>expandNodes</code>, <code>getChildren</code> and
+		<code>statistics</code>; the rows below are drawn from <code>flatNodesToRender</code>
+		(here with the library's own <code>&lt;Node&gt;</code> component &mdash; Svelte only; the
+		web-treeview page draws plain rows).
 	</p>
 
-	<TreeProvider
-		nodes={sampleData}
-		idMember="id"
-		pathMember="path"
-		orderMember="order"
-		sortCallback={sortByOrder}
-		isSorted={true}
-		expandLevel={1}
-		dragDropMode="self"
-		getIsDraggableCallback={() => true}
-		getIsDropAllowedCallback={() => true}
-		onNodeDrop={({ source, target, position }) => {
-			const draggedNode = source.node;
-			const dropNode = target?.node ?? null;
-			tokenDropLog = [`Moved "${draggedNode?.data?.name}" ${position} "${dropNode?.data?.name}"`, ...tokenDropLog.slice(0, 4)];
-			if (position === 'child' && dropNode) {
-				tokenExpanded = new Set([...tokenExpanded, dropNode.path]);
-			}
-		}}
-	>
-		{#snippet children(ctrl: any)}
-			<div class="controls">
-				<button onclick={() => expandAllTokens()}>Expand All</button>
-				<button class="secondary" onclick={() => collapseAllTokens()}>Collapse All</button>
-			</div>
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class="hz-container" role="group" {@attach (el) => ctrl.attachPointerDrag(el)}>
-				{#key ctrl.tree.changeTracker}
-					{#each ctrl.tree.tree as rootNode (rootNode.id)}
-						{@render tokenNode(rootNode, (path: string) => ctrl.getChildren(path), ctrl)}
-					{/each}
-				{/key}
-			</div>
-			{#if tokenDropLog.length > 0}
-				<div class="output">
-					<p class="output-label">Drop log:</p>
-					<LogPanel entries={tokenDropLog} shouldFollow={false} />
-				</div>
-			{/if}
-		{/snippet}
-	</TreeProvider>
-</div>
-
-<!-- ================================================================== -->
-<!-- 4. Controller API demo                                             -->
-<!-- ================================================================== -->
-<div class="card">
-	<h2>CL06 · 5. Controller API (programmatic access)</h2>
-	<p class="description">
-		Demonstrates using the <code>TreeEngine</code> methods directly:
-		<code>expandAll</code>, <code>collapseAll</code>, <code>searchNodes</code>,
-		<code>getChildren</code>, and <code>statistics</code>.
-	</p>
-
-	<TreeProvider
-		nodes={sampleData}
-		idMember="id"
-		pathMember="path"
-		sortCallback={sortByName}
-		isSorted={true}
-		expandLevel={2}
-		isInternalSearchIndexEnabled={true}
-		searchValueMember="name"
-	>
-		{#snippet children(ctrl: any)}
+	<TreeProvider nodes={sampleData} displayValueMember="name" expandLevel={1}>
+		{#snippet children(ctrl: TreeEngine<Item>)}
 			{@const stats = ctrl.statistics}
-			<div class="card-grid api-grid">
-				<div class="demo-card">
+			<div class="grid api-grid">
+				<div class="demo-card" data-testid="api-stats">
 					<h3>Statistics</h3>
 					<ul class="stat-list">
 						<li><strong>Total nodes:</strong> {stats?.nodeCount ?? 0}</li>
 						<li><strong>Max depth:</strong> {stats?.maxLevel ?? 0}</li>
-						<li><strong>Root children:</strong> {ctrl.tree.tree.length}</li>
+						<li><strong>Root nodes:</strong> {ctrl.tree.tree.length}</li>
+						<li><strong>Visible rows:</strong> {ctrl.flatNodesToRender.length}</li>
 					</ul>
 				</div>
 
 				<div class="demo-card">
 					<h3>Actions</h3>
-					<div class="field-row">
+					<div class="controls">
 						<button onclick={() => ctrl.expandAll()}>Expand All</button>
 						<button onclick={() => ctrl.collapseAll()}>Collapse All</button>
 						<button onclick={() => ctrl.expandNodes('3.1')}>Expand 3.1</button>
 					</div>
 				</div>
 
-				<div class="demo-card">
+				<div class="demo-card" data-testid="api-children">
 					<h3>getChildren("1")</h3>
 					<ul class="stat-list">
-						{#each ctrl.getChildren('1') as child}
+						{#each ctrl.getChildren('1') as child (child.path)}
 							<li>{child.data?.icon} {child.data?.name} ({child.path})</li>
 						{/each}
 					</ul>
 				</div>
 			</div>
 
-			<!-- Still render a normal-looking tree using the Node component from context -->
-			<div class="tree-container">
+			<div class="tree-container" data-testid="api-rows">
 				<div class="stv__container">
 					<div class="stv__tree stv__tree--flat">
 						{#each ctrl.flatNodesToRender as node (node.id + '|' + node.path + '|' + node.hasChildren)}
@@ -769,29 +668,74 @@
 </div>
 
 <!-- ================================================================== -->
-<!-- 6. Dendrogram (horizontal tree)                                    -->
+<!-- CL10 · Drag-and-drop custom layouts (svelte-treeview only)         -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL07 · 6. Dendrogram (horizontal tree with drag-and-drop)</h2>
-	<p class="description">
-		A horizontal org-chart layout with CSS-drawn connecting lines and <strong>drag-and-drop</strong>
-		powered by the controller's public API.
-		Drag a node, then hover over another node to see <strong>drop zone pills</strong> appear around it.
-		Move onto a zone to select <em>Before</em>, <em>After</em>, or <em>Child</em> position, then drop.
-		Click any node with children to expand or collapse.
+	<h2>CL10 · Drag-and-Drop Custom Layouts</h2>
+	<p>
+		<strong>svelte-treeview only.</strong> <code>ctrl.attachPointerDrag(container)</code> gives any
+		markup the library's pointer drag: a press inside a <code>[data-tree-path]</code> element drags
+		that node, the nearest <code>[data-tree-path]</code> under the pointer is the drop target, and
+		<code>[data-drop-position="before|after|child"]</code> pads inside it fix the position. The move
+		itself is the library's (sorted by <code>orderMember</code>). web-treeview's pointer drag is
+		wired to its own renderer, so its page has no counterpart for this section.
 	</p>
 
+	<h3>Horizontal tokens</h3>
+	<p>
+		Nodes as <strong>pill tokens</strong> in nested flex-wrap groups. Click a folder token to
+		expand / collapse its children into a bordered sub-group. Drag a token, hover another to see
+		<strong>Before / After / Child</strong> drop-zone pills.
+	</p>
 	<TreeProvider
 		nodes={sampleData}
-		idMember="id"
-		pathMember="path"
+		displayValueMember="name"
 		orderMember="order"
-		sortCallback={sortByOrder}
-		isSorted={true}
 		expandLevel={1}
 		dragDropMode="self"
-		getIsDraggableCallback={() => true}
-		getIsDropAllowedCallback={() => true}
+		onNodeDrop={({ source, target, position }) => {
+			const draggedNode = source.node;
+			const dropNode = target?.node ?? null;
+			tokenDropLog = [`Moved "${draggedNode?.data?.name}" ${position} "${dropNode?.data?.name}"`, ...tokenDropLog.slice(0, 4)];
+			if (position === 'child' && dropNode) {
+				tokenExpanded = new Set([...tokenExpanded, dropNode.path]);
+			}
+		}}
+	>
+		{#snippet children(ctrl: TreeEngine<Item>)}
+			<div class="controls">
+				<button onclick={() => expandAllTokens()}>Expand All</button>
+				<button class="btn-outline" onclick={() => collapseAllTokens()}>Collapse All</button>
+			</div>
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div class="hz-container" role="group" {@attach (el) => ctrl.attachPointerDrag(el)}>
+				{#key ctrl.tree.changeTracker}
+					{#each ctrl.tree.tree as rootNode (rootNode.id)}
+						{@render tokenNode(rootNode, (path: string) => ctrl.getChildren(path), ctrl)}
+					{/each}
+				{/key}
+			</div>
+			{#if tokenDropLog.length > 0}
+				<div class="output">
+					<p class="output-label">Drop log:</p>
+					<LogPanel entries={tokenDropLog} shouldFollow={false} />
+				</div>
+			{/if}
+		{/snippet}
+	</TreeProvider>
+
+	<h3 class="mt-1">Dendrogram (left to right)</h3>
+	<p>
+		A horizontal org-chart layout with CSS-drawn connecting lines. Drag a node, then hover over
+		another node to see the drop-zone pills; move onto <em>Before</em>, <em>After</em> or
+		<em>Child</em> and drop. Click a node with children to expand or collapse it.
+	</p>
+	<TreeProvider
+		nodes={sampleData}
+		displayValueMember="name"
+		orderMember="order"
+		expandLevel={1}
+		dragDropMode="self"
 		onNodeDrop={({ source, target, position }) => {
 			const draggedNode = source.node;
 			const dropNode = target?.node ?? null;
@@ -803,10 +747,10 @@
 			}
 		}}
 	>
-		{#snippet children(ctrl: any)}
+		{#snippet children(ctrl: TreeEngine<Item>)}
 			<div class="controls">
 				<button onclick={() => expandAllDendro()}>Expand All</button>
-				<button class="secondary" onclick={() => collapseAllDendro()}>Collapse All</button>
+				<button class="btn-outline" onclick={() => collapseAllDendro()}>Collapse All</button>
 			</div>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="dg-viewport" role="group" {@attach (el) => ctrl.attachPointerDrag(el)}>
@@ -828,30 +772,15 @@
 			{/if}
 		{/snippet}
 	</TreeProvider>
-</div>
 
-<!-- ================================================================== -->
-<!-- 7. Vertical Dendrogram (top to bottom)                             -->
-<!-- ================================================================== -->
-<div class="card">
-	<h2>CL08 · 7. Vertical Dendrogram (top to bottom)</h2>
-	<p class="description">
-		Top-to-bottom org-chart layout with <strong>drag-and-drop</strong>.
-		Drag a node, then hover over another node to see <strong>drop zone pills</strong> appear around it.
-		Move onto a zone to select <em>Before</em>, <em>After</em>, or <em>Child</em> position, then drop.
-	</p>
-
+	<h3 class="mt-1">Vertical dendrogram (top to bottom)</h3>
+	<p>The same, top to bottom, under a virtual "File System" root. It shares the dendrogram's expansion and drop log.</p>
 	<TreeProvider
 		nodes={sampleData}
-		idMember="id"
-		pathMember="path"
+		displayValueMember="name"
 		orderMember="order"
-		sortCallback={sortByOrder}
-		isSorted={true}
 		expandLevel={1}
 		dragDropMode="self"
-		getIsDraggableCallback={() => true}
-		getIsDropAllowedCallback={() => true}
 		onNodeDrop={({ source, target, position }) => {
 			const draggedNode = source.node;
 			const dropNode = target?.node ?? null;
@@ -862,10 +791,10 @@
 			}
 		}}
 	>
-		{#snippet children(ctrl: any)}
+		{#snippet children(ctrl: TreeEngine<Item>)}
 			<div class="controls">
 				<button onclick={() => expandAllDendro()}>Expand All</button>
-				<button class="secondary" onclick={() => collapseAllDendro()}>Collapse All</button>
+				<button class="btn-outline" onclick={() => collapseAllDendro()}>Collapse All</button>
 			</div>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="vdg-viewport" role="group" {@attach (el) => ctrl.attachPointerDrag(el)}>
@@ -887,435 +816,126 @@
 					</div>
 				</div>
 			</div>
-			{#if dendroDropLog.length > 0}
-				<div class="output">
-					<p class="output-label">Drop log:</p>
-					<LogPanel entries={dendroDropLog} shouldFollow={false} />
-				</div>
-			{/if}
 		{/snippet}
 	</TreeProvider>
 </div>
 
 <!-- ================================================================== -->
-<!-- Code hint                                                          -->
+<!-- CL11 · How it works                                                -->
 <!-- ================================================================== -->
 <div class="card">
-	<h2>CL09 · How it works</h2>
-	<p class="description">
-		<code>&lt;TreeProvider&gt;</code> creates a <code>TreeEngine</code> and provides it
-		via a snippet parameter. The controller holds all tree state (expand/collapse, search,
-		drag-drop) while you render however you like.
+	<h2>CL11 · How it works</h2>
+	<p>
+		Two complementary patterns power this page: <strong>render snippets</strong> on
+		<code>&lt;Tree&gt;</code> (CL01&ndash;CL06), and the <strong>headless
+		<code>&lt;TreeProvider&gt;</code></strong> for a 100%-custom UI (CL07&ndash;CL10).
 	</p>
-	<div class="code-block" data-language="svelte">
-<pre>{`<TreeProvider nodes={myData} idMember="id" pathMember="path" ...>
-  {#snippet children(controller)}
-    <!-- controller.tree.tree        → root nodes -->
-    <!-- controller.flatNodesToRender → all visible nodes -->
-    <!-- controller.getChildren(path) → children of a path -->
-    <!-- controller.expandAll()       → expand everything -->
 
-    {#each controller.flatNodesToRender as node}
-      <div style="padding-left: {node.level}rem">
-        {node.data?.name}
-      </div>
+	<h3>Render snippets (on <code>&lt;Tree&gt;</code>)</h3>
+	<table class="reference-table">
+		<thead><tr><th>Snippet / prop</th><th>Signature</th><th>Renders</th></tr></thead>
+		<tbody>
+			<tr><td><code>nodeTemplate</code></td><td><code>(node, ctx)</code></td><td>a node row's content (absent = the built-in label)</td></tr>
+			<tr><td><code>icon</code></td><td><code>(node, value, ctx)</code></td><td>a node's icon (wins over <code>renderIconCallback</code>)</td></tr>
+			<tr><td><code>renderIconCallback</code> (prop)</td><td><code>(name, &#123; node, &hellip; &#125;) =&gt; string | null</code></td><td>maps an icon name to markup (<code>null</code> = not mine)</td></tr>
+			<tr><td><code>treeHeader</code></td><td><code>()</code></td><td>chrome above the tree</td></tr>
+			<tr><td><code>treeFooter</code></td><td><code>()</code></td><td>chrome below the tree</td></tr>
+			<tr><td><code>noData</code></td><td><code>()</code></td><td>the no-data state (absent = the built-in text)</td></tr>
+			<tr><td><code>loadingPlaceholder</code></td><td><code>()</code></td><td>the loading state (<code>isLoading</code>) &mdash; beats the page-wide <code>window.components.renderLoadingCallback</code></td></tr>
+			<tr><td><code>tooltip</code> / <code>contextMenu</code> / <code>dropPlaceholder</code></td><td><code>(node, ctx)</code> / <code>(node, close)</code> / <code>()</code></td><td>a row's tooltip, a custom context menu, the empty-tree drop zone</td></tr>
+		</tbody>
+	</table>
+
+	<h3>Headless controller (no tree rows)</h3>
+	<div class="code-block" data-language="svelte">
+<pre>{`<TreeProvider nodes={myData} treePathSeparator="/" expandLevel={99}>
+  {#snippet children(ctrl)}
+    <!-- ctrl.getChildren('Notepad++') → direct children of a path -->
+    <!-- ctrl.flatNodesToRender       → every visible node -->
+    <!-- ctrl.getNodeByPath(path)     → single node lookup -->
+    <!-- ctrl.attachPointerDrag(el)   → drag-and-drop for your markup -->
+    {#each ctrl.flatNodesToRender as node (node.path)}
+      <div style="padding-left: {node.level}rem">{node.data?.name}</div>
     {/each}
   {/snippet}
 </TreeProvider>`}</pre>
+	</div>
+
+	<div class="note">
+		<p class="note-title">Why headless?</p>
+		<p>
+			When the target UI has nothing to do with a tree row &mdash; an iOS Files browser, an org
+			chart, a badge cloud &mdash; skip the renderer entirely. Keep the controller for hierarchy,
+			path math, search and drag-drop; own every pixel yourself.
+		</p>
 	</div>
 </div>
 
 <style>
 	/* Page chrome (cards, controls, buttons, outputs, logs) is the devkit kit's. What stays
 	   here are the custom UIs themselves — the point of the page. Generic colours read the
-	   kit's --kmwc-* tokens; product skins (iOS Files) keep their own palette, in light AND
-	   dark via light-dark() (color-scheme comes from the kit's theme switch). */
+	   kit's --kmwc-* tokens (the iOS Files skin lives in IosFiles.svelte, Windows Explorer's in
+	   WindowsExplorer.svelte). The snippet markup renders inside the trees but keeps this
+	   component's scope, so plain selectors reach it. */
 
-	/* ── iOS Files Explorer ──────────────────────────────────────────── */
-	/* kmwc-fixed-colors: imitation of the iOS Files app — Apple's system palette
-	   (systemGroupedBackground, separator, label, systemBlue …) in its light and dark variants. */
-	.ios-phone-frame,
-	.ios-detail-sheet {
-		--ios-bg: light-dark(#fff, #000);
-		--ios-grouped-bg: light-dark(#f2f2f7, #1c1c1e);
-		--ios-fill: light-dark(#e5e5ea, #2c2c2e);
-		--ios-menu-bg: light-dark(#fff, #2c2c2e);
-		--ios-separator: light-dark(#c6c6c8, #38383a);
-		--ios-separator-soft: light-dark(#e5e5ea, #2c2c2e);
-		--ios-label: light-dark(#000, #fff);
-		--ios-label-2: light-dark(#8e8e93, #98989f);
-		--ios-label-3: light-dark(#c7c7cc, #48484a);
-		--ios-blue: light-dark(#007aff, #0a84ff);
-		--ios-blue-hover: light-dark(#0066d6, #409cff);
-		--ios-ring: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.14));
-	}
+	/* ── CL01 custom node template ───────────────────────────────────── */
+	.file-icon { display: inline-block; width: 20px; text-align: center; margin-right: 6px; }
+	.file-size { margin-left: auto; color: var(--kmwc-text-color-3); font-size: 0.8rem; }
+	.custom-node { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 0; }
+	.custom-node .name { font-weight: 500; }
 
-	/* Skin buttons are sized by the skin, not by the kit's control height. */
-	.ios-phone-frame button,
-	.ios-detail-sheet button {
-		min-height: 0;
-		line-height: normal;
-	}
-
-	.ios-phone-frame {
-		width: min(420px, 100%);
-		margin: 0 auto;
-		border-radius: 24px;
-		overflow: hidden;
-		min-height: 600px;
-		background: var(--ios-bg);
-		box-shadow:
-			0 0 0 1px var(--ios-ring),
-			0 8px 40px rgba(0, 0, 0, 0.12),
-			0 2px 8px rgba(0, 0, 0, 0.06);
-		display: flex;
-		flex-direction: column;
-		position: relative;
-	}
-
-	.ios-status-bar {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 8px 24px 4px;
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--ios-label);
-		background: var(--ios-grouped-bg);
-	}
-	.ios-status-icons {
-		font-size: 11px;
-		letter-spacing: 2px;
-	}
-
-	.ios-navbar {
-		display: flex;
-		align-items: center;
-		height: 44px;
-		padding: 0 8px;
-		background: var(--ios-grouped-bg);
-		border-bottom: 0.5px solid var(--ios-separator);
-		position: sticky;
-		top: 0;
-		z-index: 10;
-	}
-	.ios-nav-btn {
-		background: none;
-		border: none;
-		color: var(--ios-blue);
-		font-size: 17px;
-		padding: 0 8px;
-		min-width: 60px;
-		text-align: left;
-	}
-	.ios-nav-btn:hover {
-		background: none;
-	}
-	.ios-nav-btn:disabled {
-		color: transparent;
-		cursor: default;
-	}
-	.ios-nav-title {
-		flex: 1;
-		min-width: 0;
-		text-align: center;
-		font-size: 17px;
-		font-weight: 600;
-		color: var(--ios-label);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.ios-search-bar {
-		padding: 8px 16px;
-		background: var(--ios-grouped-bg);
-	}
-	.ios-search-field {
-		display: flex;
-		align-items: center;
-		background: var(--ios-fill);
-		border-radius: 10px;
-		padding: 0 10px;
-		height: 36px;
-		gap: 6px;
-	}
-	.ios-search-icon {
-		font-size: 14px;
-		flex-shrink: 0;
-		opacity: 0.5;
-	}
-	.ios-search-input {
-		flex: 1;
-		height: auto;
-		padding: 0;
-		border: none;
-		background: none;
-		box-shadow: none;
-		outline: none;
-		font-size: 17px;
-		color: var(--ios-label);
-		min-width: 0;
-	}
-	.ios-search-input::placeholder {
-		color: var(--ios-label-2);
-	}
-	.ios-search-clear {
-		background: none;
-		border: none;
-		color: var(--ios-label-2);
-		font-size: 14px;
-		padding: 0 2px;
-		flex-shrink: 0;
-	}
-	.ios-search-clear:hover {
-		background: none;
-	}
-
-	.ios-sort-overlay {
-		position: absolute;
-		inset: 0;
-		z-index: 19;
-	}
-	.ios-sort-menu {
-		position: absolute;
-		right: 16px;
-		top: 96px;
-		background: var(--ios-menu-bg);
-		border-radius: 14px;
-		box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
-		overflow: hidden;
-		min-width: 180px;
-		z-index: 20;
-	}
-	.ios-sort-option {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		width: 100%;
-		padding: 12px 16px;
-		background: none;
-		border: none;
-		border-bottom: 0.5px solid var(--ios-separator-soft);
-		border-radius: 0;
-		font-size: 17px;
-		color: var(--ios-label);
-		text-align: left;
-	}
-	.ios-sort-option:last-child {
-		border-bottom: none;
-	}
-	.ios-sort-option:hover {
-		background: var(--ios-grouped-bg);
-	}
-	.ios-sort-active {
-		color: var(--ios-blue);
-		font-weight: 500;
-	}
-	.ios-sort-check {
-		color: var(--ios-blue);
-		font-weight: 600;
-	}
-
-	.ios-breadcrumbs {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		padding: 8px 16px;
-		background: var(--ios-grouped-bg);
-		overflow-x: auto;
-		white-space: nowrap;
-		-webkit-overflow-scrolling: touch;
-		scrollbar-width: none;
-	}
-	.ios-breadcrumbs::-webkit-scrollbar {
-		display: none;
-	}
-	.ios-breadcrumb {
-		background: none;
-		border: none;
-		padding: 4px 6px;
-		font-size: 13px;
-		color: var(--ios-blue);
+	/* ── CL02 status badges ──────────────────────────────────────────── */
+	.node-badge {
+		--tone: var(--kmwc-neutral-color);
+		display: inline-block;
+		padding: 0.1rem 0.4rem;
 		border-radius: 4px;
-		flex-shrink: 0;
-	}
-	.ios-breadcrumb:hover {
-		background: color-mix(in srgb, var(--ios-blue) 8%, transparent);
-	}
-	.ios-breadcrumb-active {
-		color: var(--ios-label-2);
-		cursor: default;
-	}
-	.ios-breadcrumb-active:hover {
-		background: none;
-	}
-	.ios-breadcrumb-sep {
-		color: var(--ios-label-3);
-		font-size: 12px;
-		flex-shrink: 0;
-	}
-
-	.ios-file-list {
-		flex: 1;
-		overflow-y: auto;
-		max-height: 440px;
-		background: var(--ios-bg);
-	}
-	.ios-file-row {
-		display: flex;
-		align-items: center;
-		width: 100%;
-		height: 56px;
-		padding: 0 16px;
-		background: var(--ios-bg);
-		border: none;
-		border-bottom: 0.5px solid var(--ios-separator-soft);
-		border-radius: 0;
-		text-align: left;
-		transition: background 0.1s;
-	}
-	.ios-file-row:hover {
-		background: var(--ios-grouped-bg);
-	}
-	.ios-file-row:active {
-		background: var(--ios-fill);
-	}
-	.ios-file-icon {
-		width: 40px;
-		flex-shrink: 0;
-		font-size: 1.5rem;
-		text-align: center;
-	}
-	.ios-file-info {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		overflow: hidden;
-		gap: 2px;
-	}
-	.ios-file-name {
-		font-size: 17px;
-		color: var(--ios-label);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.ios-file-meta {
-		font-size: 13px;
-		color: var(--ios-label-2);
-	}
-	.ios-file-chevron {
-		color: var(--ios-label-3);
-		font-size: 20px;
-		font-weight: 300;
-		flex-shrink: 0;
-		margin-left: 4px;
-	}
-	.ios-file-empty {
-		text-align: center;
-		padding: 3rem 1rem;
-		color: var(--ios-label-2);
-		font-size: 17px;
-	}
-
-	.ios-footer {
-		text-align: center;
-		color: var(--ios-label-2);
-		font-size: 13px;
-		padding: 12px;
-		border-top: 0.5px solid var(--ios-separator-soft);
-		background: var(--ios-grouped-bg);
-	}
-
-	/* Detail sheet */
-	.ios-overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.3);
-		z-index: 100;
-		animation: ios-fade-in 0.2s ease-out;
-	}
-	@keyframes ios-fade-in {
-		from { opacity: 0; }
-		to { opacity: 1; }
-	}
-	.ios-detail-sheet {
-		position: fixed;
-		bottom: 0;
-		left: 50%;
-		transform: translateX(-50%);
-		width: 100%;
-		max-width: 420px;
-		max-height: 50vh;
-		background: var(--ios-grouped-bg);
-		border-radius: 14px 14px 0 0;
-		z-index: 101;
-		padding: 0 0 24px;
-		animation: ios-slide-up 0.3s ease-out;
-		overflow-y: auto;
-	}
-	@keyframes ios-slide-up {
-		from { transform: translateX(-50%) translateY(100%); }
-		to { transform: translateX(-50%) translateY(0); }
-	}
-	.ios-detail-handle {
-		width: 36px;
-		height: 5px;
-		border-radius: 3px;
-		background: var(--ios-label-3);
-		margin: 8px auto 12px;
-	}
-	.ios-detail-header {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 0 20px 16px;
-		font-size: 20px;
+		font-size: 0.7rem;
 		font-weight: 600;
-		color: var(--ios-label);
-		border-bottom: 0.5px solid var(--ios-separator);
+		margin-left: 0.5rem;
+		color: var(--tone);
+		background: color-mix(in srgb, var(--tone) 16%, transparent);
 	}
-	.ios-detail-icon {
-		font-size: 28px;
+	.badge-new { --tone: var(--kmwc-success-color); }
+	.badge-modified { --tone: var(--kmwc-warning-color); }
+	.badge-deleted { --tone: var(--kmwc-danger-color); }
+
+	/* ── CL03 header & footer ────────────────────────────────────────── */
+	.cl-header {
+		display: flex; align-items: center; gap: 6px;
+		padding: 8px 12px;
+		background: var(--kmwc-accent-light-bg);
+		border-bottom: 1px solid var(--kmwc-accent-border-color);
+		font-size: 0.85rem;
+		color: var(--kmwc-accent-color);
 	}
-	.ios-detail-row {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 13px 20px;
-		border-bottom: 0.5px solid var(--ios-separator-soft);
-		font-size: 17px;
+	.cl-header__count { margin-left: auto; opacity: 0.75; }
+	.cl-footer {
+		padding: 6px 12px;
+		background: var(--kmwc-elevated-bg);
+		border-top: 1px solid var(--kmwc-border-color);
+		font-size: 0.75rem;
+		color: var(--kmwc-text-color-3);
+		text-align: center;
 	}
-	.ios-detail-row span:first-child {
-		color: var(--ios-label);
+
+	/* ── CL04 empty / loading states ─────────────────────────────────── */
+	.empty-state {
+		display: flex; flex-direction: column; align-items: center;
+		justify-content: center; padding: 3rem; color: var(--kmwc-text-color-3);
 	}
-	.ios-detail-row span:last-child {
-		color: var(--ios-label-2);
-		text-align: right;
-		max-width: 60%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+	.empty-state__hint { font-size: 0.85rem; }
+	.loading-state {
+		display: flex; align-items: center; justify-content: center;
+		padding: 3rem; gap: 0.75rem; color: var(--kmwc-text-color-3);
 	}
-	.ios-detail-row span.ios-detail-path {
-		font-size: 13px;
+	.spinner {
+		width: 24px; height: 24px;
+		border: 3px solid var(--kmwc-border-color); border-top-color: var(--kmwc-accent-color);
+		border-radius: 50%; animation: spin 0.8s linear infinite;
 	}
-	.ios-detail-done {
-		display: block;
-		width: calc(100% - 40px);
-		margin: 16px auto 0;
-		padding: 14px;
-		background: var(--ios-blue);
-		color: #fff;
-		border: none;
-		border-radius: 12px;
-		font-size: 17px;
-		font-weight: 600;
-	}
-	.ios-detail-done:hover {
-		background: var(--ios-blue-hover);
-	}
+	@keyframes spin { to { transform: rotate(360deg); } }
 
 	/* ── Badge cloud ─────────────────────────────────────────────────── */
 	.badge-cloud {

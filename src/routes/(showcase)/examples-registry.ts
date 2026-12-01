@@ -96,8 +96,8 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
 	{
 		href: '/examples/custom-layout',
 		icon: '🧩',
-		title: 'Custom Layout',
-		description: 'Build custom UIs (breadcrumbs, badge clouds) on the headless TreeEngine via TreeProvider.'
+		title: 'Custom Layouts',
+		description: 'Reshape the row and beyond — custom node templates, status badges, header/footer and empty/loading slots, icon sets, a Windows File Explorer clone, and headless TreeProvider layouts (iOS Files, badge cloud, controller API, drag-and-drop tokens and dendrograms).'
 	},
 	{
 		href: '/examples/integration',

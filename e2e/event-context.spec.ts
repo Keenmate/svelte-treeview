@@ -9,6 +9,7 @@ import { test, expect, Page, Locator } from '@playwright/test';
  *   - NodeCopyContext / NodeCutContext / NodeDeleteContext + SelectionChangeContext / CheckedChangeContext.
  *   - single-fire semantics: a drag fires once; `dragged` carries the full multi-set.
  *   - `dropped` is populated for auto-handled same-tree ops, null cross-tree.
+ *   - cross-tree `source` / `dragged` refs are the SOURCE tree's live nodes (parent + siblings there).
  */
 
 const PAGE = '/test/event-context';
@@ -195,6 +196,12 @@ test.describe('Event contexts', () => {
 		expect(d.target.node).toBe('1'); // T in tree B
 		expect(d.dragged).toHaveLength(1);
 		expect(d.dropped).toBeNull(); // library did NOT place it — cross-tree, consumer owns insertion
+
+		// Cross-tree refs are resolved in the SOURCE tree (live A nodes). Tree B has the same
+		// paths ('1' = T, '1.1' = T1), so a lookup in the target would return T / T1 here.
+		expect(d.source).toMatchObject({ name: 'A1', parentName: 'A', siblingNames: ['A1', 'A2'] });
+		expect(d.dragged[0]).toMatchObject({ node: '1.1', name: 'A1', parentName: 'A', siblingNames: ['A1', 'A2'] });
+		expect(d.target).toMatchObject({ node: '1', name: 'T' });
 
 		// Cross-tree MULTI-drag (dragged carries the WHOLE source set, not just the lead)
 		// is the conjunction of two paths that ARE covered here: the source PUBLISHES the

@@ -8,7 +8,9 @@
 		NodeEventContext,
 		DragStartContext,
 		BeforeDropContext,
-		DropGroup
+		DropGroup,
+		ExternalDropContext,
+		ExternalDropData
 	} from '$lib/core/TreeEngine.svelte.js';
 	import { uniqueName } from '$lib/core/clipboard.js';
 	import type { LTreeNode, DropPosition } from '$lib/ltree/types.js';
@@ -578,13 +580,13 @@
 
 	const categoryPathFor = (kind?: string) => (kind === 'vegetable' ? '2' : '1'); // Vegetables : Fruits
 
-	// SAME-TREE re-sort only: route pantry-resident produce back into its category. Cross-tree
-	// refs have node=null here (the source lives in the basket) — skip them; onProduceDrop
-	// handles those. Returns a DropGroup[] the library auto-executes for the same-tree nodes.
+	// SAME-TREE re-sort only: route pantry-resident produce back into its category. A basket item
+	// (another tree — ref.node is the live basket node) is skipped here; onProduceDrop copies those.
+	// Returns a DropGroup[] the library auto-executes for the same-tree nodes.
 	function beforePantryDrop(ctx: BeforeDropContext<ProduceItem>): DropGroup[] {
 		const byTarget = new Map<string, string[]>();
 		for (const ref of ctx.dragged) {
-			if (!ref.node || ref.node.data?.kind === 'category') continue;
+			if (ref.node?.treeId !== 'produce-pantry' || ref.node.data?.kind === 'category') continue;
 			const targetPath = categoryPathFor(ref.node.data?.kind);
 			byTarget.set(targetPath, [...(byTarget.get(targetPath) ?? []), ref.path]);
 		}
@@ -602,11 +604,11 @@
 			addProduceLog('Re-sorted', 'within pantry → ' + [...counts.entries()].map(([n, c]) => `${c}→${n}`).join(', '), 'success');
 			return;
 		}
-		// CROSS-TREE basket arrivals: route each item into its category by kind, copying from the
-		// basket. (kind isn't visible on cross-tree refs, so read it off the source node.)
+		// CROSS-TREE basket arrivals: route each item into its category by kind, copying it. The refs
+		// are the basket's own live nodes (data, parent, siblings), so no lookup is needed.
 		const counts = new Map<string, number>();
 		for (const ref of dragged) {
-			const src = basketRef.getNodeByPath(ref.path);
+			const src = ref.node;
 			if (!src || src.data?.kind === 'category') continue;
 			const targetPath = categoryPathFor(src.data?.kind);
 			const r = pantryRef.duplicateNode(src, targetPath, ({ data: d }: { data: ProduceItem }) => ({ ...d, id: produceNextId++, path: '' }));
@@ -664,6 +666,40 @@
 			el.removeEventListener('touchcancel', onCancel);
 		};
 	});
+
+	// ── DD13 · Drops From Outside the Tree ──────────────────────────────────
+	type InboxItem = { id: number; path?: string; name: string; icon: string; isFolder?: boolean };
+	const extSeed: InboxItem[] = [
+		{ id: 1, path: '1', name: 'Inbox', icon: '📥', isFolder: true },
+		{ id: 2, path: '2', name: 'Archive', icon: '🗄️', isFolder: true },
+		{ id: 3, path: '2.1', name: 'old-notes.txt', icon: '📄' }
+	];
+	let extData = $state.raw<InboxItem[]>(structuredClone(extSeed));
+	let extNextId = 100;
+	let isExtFilesOnly = $state(false);
+	let extLog = $state<LogEntry[]>([]);
+	const formatBytes = (n: number) =>
+		n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+	// One row per file; else the first link; else the first line of text.
+	function toRows(external: ExternalDropData): Omit<InboxItem, 'id'>[] {
+		if (external.files.length) return external.files.map((f) => ({ name: `${f.name} (${formatBytes(f.size)})`, icon: '📄' }));
+		const uri = (external.data['text/uri-list'] || '').split(/\r?\n/).find((l) => l && !l.startsWith('#'));
+		if (uri) return [{ name: uri, icon: '🔗' }];
+		const text = (external.data['text/plain'] || '').trim().split(/\r?\n/)[0];
+		return text ? [{ name: text.slice(0, 80), icon: '📝' }] : [];
+	}
+	function onExtDrop({ target, position, external, controller }: ExternalDropContext<InboxItem>) {
+		const rows = toRows(external).map((r) => ({ ...r, id: extNextId++ }));
+		for (const row of rows) {
+			if (target) controller.insertNode(target.path, row, position);
+			else controller.addNode('', row);
+		}
+		const where = target ? `${position} "${target.node?.data?.name}"` : 'the root';
+		extLog = [
+			...extLog.slice(-7),
+			logLine('Dropped', `${rows.length} item${rows.length === 1 ? '' : 's'} → ${where} · ${external.types.join(', ')}`, rows.length ? 'success' : 'warning')
+		];
+	}
 </script>
 
 <svelte:head>
@@ -1607,7 +1643,7 @@ beforeDragStartCallback={(ctx) => {
 			<tr><td><code>stv__node-content--drag-denied</code> + <code>stv__drag-denied-badge</code></td><td>Long-press on a node that can't be dragged</td><td>A short "can't move this" flash</td></tr>
 			<tr><td><code>stv__drop-zones</code> / <code>stv__drop-zone--before</code> / <code>--child</code> / <code>--after</code></td><td>Floating mode: drag over a node</td><td>The popup zone buttons; <code>--active</code> on the one under the pointer</td></tr>
 			<tr><td><code>stv__drop-placeholder</code> (<code>--active</code>)</td><td>Dragging over an empty tree</td><td>The empty-tree drop zone (web: <code>wtv__empty-zone</code>)</td></tr>
-			<tr><td><code>stv__container--armed</code></td><td><code>shouldHighlightOnPageDrag</code> + a node dragged anywhere</td><td>Tints the empty zone (<code>--stv-drop-placeholder-bg-armed</code>); web: the <code>armed</code> attribute</td></tr>
+			<tr><td><code>stv__container--drop-active</code></td><td><code>shouldHighlightOnPageDrag</code> + a node dragged anywhere</td><td>Tints the empty zone (<code>--stv-drop-placeholder-bg-drop-active</code>); web: the <code>drop-active</code> attribute</td></tr>
 			<tr><td><code>stv__tree-drop-zone--active</code></td><td><code>isTreeDropZoneEnabled</code> + a drag over the tree</td><td>Outlines the whole tree as one drop target (DD08)</td></tr>
 			<tr><td><code>stv__touch-ghost</code></td><td>A drag in progress</td><td>The ghost element following the pointer / finger</td></tr>
 		</tbody>
@@ -1627,6 +1663,64 @@ beforeDragStartCallback={(ctx) => {
   padding: 8px 12px;
   border-radius: 4px;
 }`}</pre>
+	</div>
+</div>
+
+<!-- DD13 · Drops From Outside the Tree -->
+<div class="card">
+	<h2>DD13 · Drops From Outside the Tree</h2>
+	<p>
+		With <code>isExternalDropEnabled</code> the tree accepts native drops from outside it: drag a file from your
+		desktop, or a link / selected text from this or another page or app, and drop it on a folder or on empty space.
+		<code>onExternalDrop</code> gets <code>{'{'} target, position, external: {'{'} types, files, data {'}'} {'}'}</code>;
+		the library inserts nothing &mdash; this demo turns each file, link or line of text into a row.
+		<code>getIsExternalDropAllowedCallback</code> can refuse by target or type (before the drop only the types are
+		known). A node of another tree never arrives this way: the tree's own drag is a pointer drag and stays on its page.
+	</p>
+
+	<div class="controls">
+		<label><input type="checkbox" bind:checked={isExtFilesOnly} /> Accept files only</label>
+		<button class="secondary" onclick={() => (extData = structuredClone(extSeed))}>Reset</button>
+	</div>
+
+	<div class="grid-2">
+		<div>
+			<p class="demo-label">Inbox (drop here — files refuse drops)</p>
+			<div class="tree-container">
+				<Tree
+					treeId="ext-tree"
+					nodes={extData}
+					displayValueMember="name"
+					expandLevel={3}
+					dragDropMode="both"
+					isExternalDropEnabled
+					getIsDropAllowedCallback={({ node }: { node: LTreeNode<InboxItem> }) => node.data?.isFolder === true}
+					getIsExternalDropAllowedCallback={({ types }) => !isExtFilesOnly || types.includes('Files')}
+					onExternalDrop={onExtDrop}
+					{...getTreeProps()}
+				>
+					{#snippet nodeTemplate(node: any)}
+						<span>{node.data?.icon} {node.data?.name}</span>
+					{/snippet}
+				</Tree>
+			</div>
+		</div>
+		<div class="output">
+			<p class="output-label">Drop log</p>
+			<LogPanel entries={extLog} empty="Drop a file, a link or some text on the tree…" />
+		</div>
+	</div>
+
+	<div class="code-block" data-language="svelte">
+		<pre>{`<Tree {nodes} dragDropMode="both" isExternalDropEnabled
+  getIsExternalDropAllowedCallback={({ types }) => !filesOnly || types.includes('Files')}
+  onExternalDrop={({ target, position, external, controller }) => {
+    // external = { types, files: File[], data: { 'text/plain': …, 'text/uri-list': …, … } }
+    for (const row of toRows(external)) {
+      if (target) controller.insertNode(target.path, row, position);   // beside / into the target
+      else controller.addNode('', row);                                // the tree root
+    }
+  }} />`}</pre>
 	</div>
 </div>
 

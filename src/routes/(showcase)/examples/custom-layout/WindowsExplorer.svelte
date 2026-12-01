@@ -374,8 +374,8 @@
 				nodes={folderData}
 				idMember="id"
 				pathMember="path"
+				displayValueMember="name"
 				sortCallback={navSort}
-				isSorted={true}
 				expandLevel={2}
 				clickBehavior="select"
 				leafIconClass=""
@@ -414,8 +414,8 @@
 					nodes={rightTreeData}
 					idMember="id"
 					pathMember="treePath"
+					displayValueMember="name"
 					sortCallback={keepRightOrder}
-					isSorted={true}
 					expandLevel={1}
 					clickBehavior="select"
 					selectionMode="multiple"

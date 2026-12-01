@@ -1,5 +1,5 @@
 <script lang="ts">
-	// shouldHighlightOnPageDrag (= web-treeview's test/highlight-on-page-drag.html). "armed" arms on
+	// shouldHighlightOnPageDrag (= web-treeview's test/highlight-on-page-drag.html). "armed" turns drop-active on
 	// any node drag; "plain" is not opted in; "locked" opts in but has dragDropMode="none" (never
 	// armed); "readonly" opts in but is read-only. Targeted by e2e/highlight-on-page-drag.spec.ts.
 	import { Tree } from '$lib/index.js';
@@ -12,10 +12,10 @@
 		{ id: 3, path: '2', name: 'Leaf' }
 	];
 
-	let isArmedOptIn = $state(true);
+	let isDropActiveOptIn = $state(true);
 
 	if (typeof window !== 'undefined') {
-		(window as any).__setHighlightOnPageDrag = (v: boolean) => (isArmedOptIn = v);
+		(window as any).__setHighlightOnPageDrag = (v: boolean) => (isDropActiveOptIn = v);
 	}
 </script>
 
@@ -34,7 +34,7 @@
 				nodes={[]}
 				displayValueMember="name"
 				dragDropMode="both"
-				shouldHighlightOnPageDrag={isArmedOptIn}
+				shouldHighlightOnPageDrag={isDropActiveOptIn}
 			/>
 		</div>
 		<div data-testid="plain" style="border: 1px solid #ccc; min-height: 160px">

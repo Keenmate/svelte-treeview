@@ -30,6 +30,9 @@ export interface ClipboardSourceTree {
 	/** Resolve a live node by path in the SOURCE tree — needed for a cross-tree COPY that
 	 *  the library auto-handles (it reads the source subtree to duplicate it into the dest). */
 	getNodeByPath(path: string): unknown;
+	/** The NodeRef (node + parent + siblings) of a path in the SOURCE tree — a cross-tree drop's
+	 *  `ctx.source` / `ctx.dragged` are resolved here, not by looking the path up in the target. */
+	getNodeRef?(path: string): unknown;
 	/** The source Ltree, passed to the dest's duplicateNodes() so the manifest paths resolve
 	 *  in the source tree's path space. Loosely typed to avoid a circular dep on TreeEngine. */
 	readonly tree: unknown;

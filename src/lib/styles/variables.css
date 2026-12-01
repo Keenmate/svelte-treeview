@@ -397,10 +397,10 @@
 	--stv-drop-placeholder-border-color-hover: var(--base-drop-target-border-color, var(--stv-success-color));
 	--stv-drop-placeholder-box-shadow-hover: 0 0 0 4px color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 30%, transparent);
 	--stv-drop-placeholder-scale-hover: 1;
-	/* Armed (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — same
-	   role as web-dropzone's --dz-dropzone-bg-armed. */
-	--stv-drop-placeholder-bg-armed: var(--stv-drag-over-bg);
-	--stv-drop-placeholder-border-color-armed: color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 75%, transparent);
+	/* Drop-active (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — same
+	   role as web-dropzone's --dz-dropzone-bg-drop-active. */
+	--stv-drop-placeholder-bg-drop-active: var(--stv-drag-over-bg);
+	--stv-drop-placeholder-border-color-drop-active: color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 75%, transparent);
 
 	/* -------------------------------------------------------------------------
 	   Z-INDEX LAYERS — on the shared --base-z-* scale; the drag overlays sit

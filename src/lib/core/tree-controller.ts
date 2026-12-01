@@ -42,7 +42,7 @@ export const TREE_CONTROLLER_METHODS = [
 /** Read-only state the controller answers live from the engine. */
 export const TREE_CONTROLLER_STATE = [
 	'treeId', 'nodes', 'focusedNode', 'selectedPaths', 'checkedPaths', 'allCheckedPaths', 'expandedPaths', 'cutPaths',
-	'insertResult', 'searchTerm', 'searchStatus', 'indexProgress', 'isRendering', 'isArmed'
+	'insertResult', 'searchTerm', 'searchStatus', 'indexProgress', 'isRendering', 'isDropActive'
 ] as const satisfies readonly (keyof TreeEngine<unknown>)[];
 
 /** State the controller may also set (forwarded to the engine). */

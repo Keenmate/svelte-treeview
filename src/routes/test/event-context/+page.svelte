@@ -34,7 +34,12 @@
 		];
 	}
 	function dataB(): Item[] {
-		return [{ id: 20, path: '1', name: 'T' }];
+		// '1.1' exists in BOTH trees on purpose: a cross-tree ref resolved in the wrong tree would
+		// return T1 / T instead of A1 / A (guarded by the cross-tree drop test).
+		return [
+			{ id: 20, path: '1', name: 'T' },
+			{ id: 21, path: '1.1', name: 'T1' }
+		];
 	}
 
 	let treeAData = $state<Item[]>(dataA());
@@ -88,6 +93,17 @@
 		};
 	}
 	const refs = (rs: NodeRef<Item>[]) => rs.map(ref);
+	// + names = which tree each ref came from (paths alone can't tell the trees apart). Drop log
+	// only: it is written after the gesture, so the longer line can't shift the trees mid-drag.
+	function namedRef(r: NodeRef<Item> | null) {
+		if (!r) return null;
+		return {
+			...ref(r),
+			name: r.node?.data?.name ?? null,
+			parentName: r.parent?.data?.name ?? null,
+			siblingNames: r.siblings.map((n) => n.data?.name ?? null)
+		};
+	}
 
 	function logClick(ctx: NodeRef<Item>) {
 		logOrder('click');
@@ -112,9 +128,9 @@
 		dropLog = [
 			...dropLog,
 			{
-				source: ref(ctx.source),
-				target: ref(ctx.target),
-				dragged: refs(ctx.dragged),
+				source: namedRef(ctx.source),
+				target: namedRef(ctx.target),
+				dragged: ctx.dragged.map(namedRef),
 				dropped: ctx.dropped ? refs(ctx.dropped) : null,
 				position: ctx.position,
 				operation: ctx.operation,

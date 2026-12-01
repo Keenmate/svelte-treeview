@@ -141,8 +141,11 @@ export interface PasteResult<T> {
  * `source`/`target`) and the on* event contexts, so a consumer never has to re-resolve a
  * parent via `getNodeByPath(node.parentPath)`.
  *
- * `path` is always present. `node`/`parent`/`siblings` are live when the node is reachable
- * in this tree and null/[] when it isn't (cross-tree source, or a node removed by a cut).
+ * `path` is always present. `node`/`parent`/`siblings` are the tree's OWN live nodes (references,
+ * not copies — `node.data` is the consumer's row): read them during the callback, change data via
+ * updateNode() / moveNode() / removeNode(), keep the path rather than the node. A node from another
+ * tree (a cross-tree drag) is resolved in the tree that owns it. null/[] only when the node isn't
+ * reachable (removed by a cut, or its tree unmounted mid-drag).
  */
 export interface NodeRef<T> {
 	path: string;
@@ -319,6 +322,47 @@ export interface NodeDropContext<T> extends TreeCallbackContext<T> {
 	operation: DropOperation;
 	event: PointerEvent;
 }
+
+/**
+ * What a native drop from OUTSIDE the tree carried (`isExternalDropEnabled`) — files from the
+ * desktop, text / a link / HTML from another page or app. Read when the drop happened (the browser
+ * only hands the data out during the `drop` event): `types` = the `dataTransfer` types,
+ * `files` = the dropped files, `data` = every non-file type's string (`data['text/plain']`,
+ * `data['text/uri-list']`, `data['text/html']`, a custom MIME type another page set, …).
+ */
+export interface ExternalDropData {
+	types: string[];
+	files: File[];
+	data: Record<string, string>;
+}
+
+/**
+ * ctx of `getIsExternalDropAllowedCallback` — asked while something from outside the tree is
+ * dragged over it (and once more at the drop). Only the `types` are known before the drop (the
+ * browser hides the data until then). `target` = the node under the pointer, null = the tree root
+ * (empty area, an empty tree, or `isTreeDropZoneEnabled`); `position` = how it would land.
+ */
+export interface ExternalDragOverContext<T> extends TreeCallbackContext<T> {
+	target: NodeRef<T> | null;
+	position: DropPosition;
+	types: string[];
+	event: DragEvent;
+}
+
+/**
+ * ctx of `onExternalDrop` — something from outside the tree (a file, text, a link, another page's
+ * data) was dropped on it. The library inserts nothing: turn `external` into rows yourself
+ * (`addNode()` / `insertNode()` / your data + `nodes`).
+ */
+export interface ExternalDropContext<T> extends TreeCallbackContext<T> {
+	target: NodeRef<T> | null;
+	position: DropPosition;
+	external: ExternalDropData;
+	event: DragEvent;
+}
+
+/** @internal Where an external drag would land: the node (null = root), the position, the row (floating pads) and the pad under the pointer. */
+type ExternalHit<T> = { node: LTreeNode<T> | null; position: DropPosition; row: Element | null; pad: DropPosition | null };
 
 /** ctx of `onNodeCopy` — fires after a copy; `nodes` are the live nodes of `paths`. */
 export interface NodeCopyContext<T> extends TreeCallbackContext<T> {
@@ -766,10 +810,25 @@ export interface TreeEngineProps<T> {
 	 */
 	isTreeDropZoneEnabled?: boolean;
 	/**
+	 * Accept native drops from OUTSIDE the tree (default false): files from the desktop, text, a link
+	 * or HTML dragged from another page or app — anything the browser's drag-and-drop carries. The
+	 * library inserts nothing; `onExternalDrop` gets the target, the position and the data. Lands on
+	 * the node under the pointer (its allowed positions apply), else the tree root. Off while
+	 * `dragDropMode` is `'none'`, disabled or read-only. Tree nodes themselves never come this way:
+	 * the tree's own drag is a pointer drag and can't leave its page.
+	 */
+	isExternalDropEnabled?: boolean;
+	/**
+	 * Accept or refuse an external drag over a target (`isExternalDropEnabled`): `false` = no drop
+	 * here (the browser shows "not allowed"). Asked on every `dragover` and once more at the drop;
+	 * only `ctx.types` is known before the drop (e.g. accept `'Files'` only). Absent = accept all.
+	 */
+	getIsExternalDropAllowedCallback?: (ctx: ExternalDragOverContext<T>) => boolean;
+	/**
 	 * Arm the tree while a tree NODE is dragged anywhere on the page, in any tree (default false):
-	 * `.stv__container--armed` + `data-armed`, and an empty tree shows its drop zone at once, tinted
-	 * with `--stv-drop-placeholder-bg-armed` / `-border-color-armed` (the zone under the pointer keeps
-	 * the engaged look). Cleared when the drag ends. Never armed while `dragDropMode` is `'none'`,
+	 * `.stv__container--drop-active` + `data-drop-active`, and an empty tree shows its drop zone at once, tinted
+	 * with `--stv-drop-placeholder-bg-drop-active` / `-border-color-drop-active` (the zone under the pointer keeps
+	 * the engaged look). Cleared when the drag ends. Never drop-active while `dragDropMode` is `'none'`,
 	 * disabled or read-only. Same as web-treeview's `highlight-on-page-drag`.
 	 */
 	shouldHighlightOnPageDrag?: boolean;
@@ -782,6 +841,9 @@ export interface TreeEngineProps<T> {
 	onNodeDragStart?: (ctx: NodeDragContext<T>) => void;
 	onNodeDragOver?: (ctx: NodeDragContext<T>) => void;
 	onNodeDrop?: (ctx: NodeDropContext<T>) => void;
+	/** Something from outside the tree was dropped on it (`isExternalDropEnabled`): files, text, a
+	 *  link, another page's data. The library placed nothing — insert from `ctx.external`. */
+	onExternalDrop?: (ctx: ExternalDropContext<T>) => void;
 	/** Fired when a long-press (touch) engages on a NON-draggable node — the user tried to
 	 *  move something locked. Fire-and-forget; carries the locked node's NodeRef. The source-side
 	 *  twin of a drop rejection; use it for a toast/snackbar/custom haptic. */
@@ -1350,6 +1412,8 @@ export class TreeEngine<T> {
 	/** @internal */
 	onNodeDropHandler: TreeEngineProps<T>['onNodeDrop'];
 	/** @internal */
+	onExternalDropHandler: TreeEngineProps<T>['onExternalDrop'];
+	/** @internal */
 	onNodeDragRejectHandler: TreeEngineProps<T>['onNodeDragReject'];
 	/** @internal */
 	onNodeDropRejectHandler: TreeEngineProps<T>['onNodeDropReject'];
@@ -1611,16 +1675,20 @@ export class TreeEngine<T> {
 	// container's tree-zone handler, which needs `draggedNode` still live to route it.
 	isTreeDropZoneEnabled = $state(false);
 
+	// Native drops from outside the tree (prop `isExternalDropEnabled`) — see handleExternalDragOver.
+	isExternalDropEnabled = $state(false);
+	getIsExternalDropAllowedCallback: TreeEngineProps<T>['getIsExternalDropAllowedCallback'];
+
 	// Highlight on page drag (prop `shouldHighlightOnPageDrag`). The renderer subscribes to the
 	// page-wide node-drag signal (clipboard.ts watchNodeDrag) while it's on and writes
-	// isNodeDragOnPage; isArmed derives the rest.
+	// isNodeDragOnPage; isDropActive derives the rest.
 	shouldHighlightOnPageDrag = $state(false);
 	/** @internal A tree node is being dragged somewhere on the page (any tree). */
 	isNodeDragOnPage = $state(false);
 
-	/** Armed: `shouldHighlightOnPageDrag` + a node drag on the page + this tree accepts drops
-	 *  (not `dragDropMode: 'none'`, not disabled / read-only). = web-treeview `isArmed`. */
-	get isArmed(): boolean {
+	/** Drop-active: `shouldHighlightOnPageDrag` + a node drag on the page + this tree accepts drops
+	 *  (not `dragDropMode: 'none'`, not disabled / read-only). = web-treeview `isDropActive`. */
+	get isDropActive(): boolean {
 		return (
 			this.shouldHighlightOnPageDrag &&
 			this.isNodeDragOnPage &&
@@ -2744,9 +2812,10 @@ export class TreeEngine<T> {
 	 * cross-tree drags — the single source of `ctx.dragged` on drag start/over/drop.
 	 * Same-tree reads the live selection (nodes resolve). Cross-tree can't see the
 	 * source's selection, so it reads the paths the source published on drag start
-	 * (getDragSet) and builds path-only refs (node/parent null cross-tree, as documented);
-	 * falls back to the lead node alone when no set was published (e.g. touch). Call
-	 * BEFORE a move mutates the selection.
+	 * (getDragSet) and resolves them IN THE SOURCE TREE (clipboard registry, _refInOwner) —
+	 * live source nodes + their parent / siblings (= web-treeview). Looking the paths up here
+	 * returned null, or an unrelated node of this tree at the same path. Falls back to the lead
+	 * node alone when no set was published (e.g. touch). Call BEFORE a move mutates the selection.
 	 */
 	private _draggedRefs(draggedNode: LTreeNode<T> | null): NodeRef<T>[] {
 		if (!draggedNode) return [];
@@ -2764,7 +2833,21 @@ export class TreeEngine<T> {
 		}
 		const set = getDragSet();
 		const paths = set && set.sourceTreeId === draggedNode.treeId ? set.paths : [draggedNode.path];
-		return paths.map((p) => this.getNodeRef(p));
+		return paths.map((p) => this._refInOwner(p, draggedNode.treeId));
+	}
+
+	/**
+	 * NodeRef of a node that may live in ANOTHER tree (a cross-tree drag): built by the tree that
+	 * owns it (clipboard registry), so `node`, `parent` and `siblings` are that tree's live ones.
+	 * This tree → getNodeRef. An owner that can't be reached (unmounted mid-drag) → a path-only
+	 * ref (keeping `node` when an object was given) — never a lookup of the path in this tree.
+	 */
+	private _refInOwner(nodeOrPath: LTreeNode<T> | string, ownerTreeId: string | null | undefined): NodeRef<T> {
+		if (!ownerTreeId || ownerTreeId === this.treeId) return this.getNodeRef(nodeOrPath);
+		const path = typeof nodeOrPath === 'string' ? nodeOrPath : nodeOrPath.path;
+		const ref = getClipboardTree(ownerTreeId)?.getNodeRef?.(path) as NodeRef<T> | undefined;
+		if (ref?.node) return ref;
+		return { path, node: typeof nodeOrPath === 'string' ? null : nodeOrPath, parent: null, siblings: [] };
 	}
 
 	/**
@@ -5637,7 +5720,7 @@ export class TreeEngine<T> {
 			// is the consumer's to announce).
 			if (dropped?.length) this._announceDrop(dropped, draggedRefs.length, dropNode, position, operation);
 			this.onNodeDropHandler?.(this._ctx({
-				source: this.getNodeRef(draggedNodeRef),
+				source: this._refInOwner(draggedNodeRef, draggedNodeRef.treeId),
 				target: dropNode ? this.getNodeRef(dropNode) : null,
 				dragged: draggedRefs,
 				dropped: dropped ? dropped.map((n) => this.getNodeRef(n)) : null,
@@ -5723,19 +5806,12 @@ export class TreeEngine<T> {
 			// Cross-tree AUTO-copy: reach the SOURCE tree via the registry, read its published
 			// PLACEMENT manifest (a curated beforeDragStart override keeps its holes; a plain drag
 			// was completed to whole subtrees), and duplicate it into THIS tree. The source stays
-			// put — a copy re-homes nothing. Falls through to the consumer if the source tree isn't
-			// reachable (e.g. dropped from a foreign page).
-			// The module-level dragSet (same page, the drag is still live), else just the lead path.
-			let sourceTreeId = draggedNodeRef.treeId;
-			let manifest: string[] | null = null;
-			if (!manifest) {
-				const drag = getDragSet();
-				if (drag) {
-					sourceTreeId = drag.sourceTreeId;
-					manifest = drag.manifest;
-				}
-			}
-			if (!manifest) manifest = [draggedNodeRef.path];
+			// put — a copy re-homes nothing. A pointer drag never leaves its page, so the source is
+			// registered; it falls through to the consumer only if it unmounted mid-drag.
+			// The module-level dragSet (the drag is still live), else just the lead path.
+			const drag = getDragSet();
+			const sourceTreeId = drag?.sourceTreeId ?? draggedNodeRef.treeId;
+			const manifest: string[] = drag?.manifest ?? [draggedNodeRef.path];
 			const sourceCtrl = getClipboardTree(sourceTreeId);
 			const sourceTree = sourceCtrl ? (sourceCtrl.tree as Ltree<T> | undefined) : undefined;
 			if (sourceTree) {
@@ -6122,12 +6198,142 @@ export class TreeEngine<T> {
 	private _pointerDropPosition(
 		ctx: { controller: TreeEngine<any>; node: LTreeNode<any> | null; nodeEl: HTMLElement | null; position: DropPosition | null },
 		el: Element,
-		event: PointerEvent
+		event: MouseEvent
 	): DropPosition | null {
 		if (ctx.position) return ctx.controller.tree.isDropPositionAllowed(ctx.node!, ctx.position) ? ctx.position : null;
 		const positions = ctx.controller.getNodeAllowedDropPositions(ctx.node!);
 		const rowEl = (el.closest('.stv__node-content') as HTMLElement | null) ?? ctx.nodeEl;
 		return rowEl ? ctx.controller.computeDropPositionFromEvent(event, rowEl, positions) : 'child';
+	}
+
+	// ── External drops (isExternalDropEnabled) ──────────────────────────────
+	//
+	// Native HTML5 drag events that come from OUTSIDE the tree — the desktop's files, text / links /
+	// HTML from another page or app. The tree's own drag is a pointer drag (no native events), so
+	// everything arriving here is external. The renderer (Tree.svelte's .stv__container) forwards
+	// dragover / dragleave / drop. Same hover visuals as a node drag; the library places nothing.
+
+	/** Where an external drag over `event.target` would land, or null when this tree takes none:
+	 *  the node under the pointer at an allowed position, else the root (empty area, an empty tree,
+	 *  or `isTreeDropZoneEnabled` over a node that refuses drops). */
+	private _externalDropTarget(event: DragEvent): ExternalHit<T> | null {
+		if (!this.isExternalDropEnabled || this.dragDropMode === 'none' || this.isDisabled || this.isReadonly) return null;
+		const el = event.target instanceof Element ? event.target : null;
+		// Floating dropZoneMode: the before / after / child pads sit OFF the row (position:fixed) —
+		// over one, the hovered row stays the target and the pad gives the position.
+		const pad = el?.closest('.stv__drop-zone');
+		if (pad && this.hoveredNodeForDrop) {
+			const position: DropPosition = pad.classList.contains('stv__drop-zone--before')
+				? 'before'
+				: pad.classList.contains('stv__drop-zone--after')
+					? 'after'
+					: 'child';
+			return this.tree.isDropPositionAllowed(this.hoveredNodeForDrop, position)
+				? { node: this.hoveredNodeForDrop, position, row: null, pad: position }
+				: null;
+		}
+		const ctx = this._resolveDropContext(el);
+		if (!ctx || ctx.controller !== this) return null;
+		if (ctx.node && ctx.node.isDropAllowed) {
+			const position = this._pointerDropPosition(ctx, el!, event);
+			const content = el!.closest('.stv__node-content');
+			const row = (content?.closest('.stv__node-row') ?? content) as Element | null;
+			if (position) return { node: ctx.node, position, row, pad: null };
+		}
+		if (!ctx.node || this.isTreeDropZoneEnabled) return { node: null, position: 'child', row: null, pad: null };
+		return null;
+	}
+
+	/** The consumer gate (`getIsExternalDropAllowedCallback`); absent = accept. A throw refuses. */
+	private _isExternalDropAllowed(hit: ExternalHit<T>, types: string[], event: DragEvent): boolean {
+		const cb = this.getIsExternalDropAllowedCallback;
+		if (!cb) return true;
+		try {
+			return cb(this._ctx({ target: hit.node ? this.getNodeRef(hit.node) : null, position: hit.position, types, event })) !== false;
+		} catch (err) {
+			dragLogger.error('getIsExternalDropAllowedCallback threw — the drop is refused', err);
+			return false;
+		}
+	}
+
+	/** Light the drop visuals for an external drag (= a node drag's): the row glow / floating pads,
+	 *  or the root (empty zone / tree drop zone) when `node` is null. */
+	private _showExternalHover(hit: ExternalHit<T>) {
+		this.isDragInProgress = true;
+		this.currentDropOperation = 'copy';
+		this.hoveredNodeForDrop = hit.node;
+		this.activeDropPosition = hit.node ? hit.position : null;
+		this.isDropPlaceholderActive = !hit.node;
+		// Floating dropZoneMode renders its pads over the hovered row (position:fixed) — size them to
+		// it; on a pad, keep the row and light the pad.
+		if (this.dropZoneMode === 'floating') {
+			if (hit.row) {
+				const r = hit.row.getBoundingClientRect();
+				this.floatingZoneRect = { top: r.top, left: r.left, width: r.width, height: r.height };
+			}
+			this.floatingHoveredZone = hit.pad;
+		}
+	}
+
+	/** @internal Clear the external-drag visuals (left the tree, dropped, refused). */
+	clearExternalDragOver() {
+		if (!this.isDragInProgress || this.draggedNode) return; // a pointer drag owns the visuals
+		this.isDragInProgress = false;
+		this.hoveredNodeForDrop = null;
+		this.activeDropPosition = null;
+		this.isDropPlaceholderActive = false;
+		this.floatingZoneRect = null;
+		this.floatingHoveredZone = null;
+	}
+
+	/** @internal Native `dragover` on the container: accept (preventDefault) and show where it lands,
+	 *  or let the browser show "not allowed". */
+	handleExternalDragOver(event: DragEvent) {
+		if (this.draggedNode) return; // our own pointer drag — never native, but be safe
+		const hit = this._externalDropTarget(event);
+		const types = [...(event.dataTransfer?.types ?? [])];
+		if (!hit || !this._isExternalDropAllowed(hit, types, event)) {
+			this.clearExternalDragOver();
+			return;
+		}
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+		this._showExternalHover(hit);
+	}
+
+	/** @internal Native `dragleave`: clear once the pointer left the container (not a child hop). */
+	handleExternalDragLeave(event: DragEvent, container: HTMLElement) {
+		const to = event.relatedTarget as Node | null;
+		if (to && container.contains(to)) return;
+		this.clearExternalDragOver();
+	}
+
+	/** @internal Native `drop`: read what was dropped (only possible now) and fire `onExternalDrop`. */
+	handleExternalDrop(event: DragEvent) {
+		if (this.draggedNode) return;
+		const hit = this._externalDropTarget(event);
+		const dt = event.dataTransfer;
+		const types = [...(dt?.types ?? [])];
+		this.clearExternalDragOver();
+		if (!hit || !dt || !this._isExternalDropAllowed(hit, types, event)) return;
+		event.preventDefault(); // the browser would otherwise open a dropped file / follow a link
+		const data: Record<string, string> = {};
+		for (const type of types) {
+			if (type === 'Files') continue;
+			try {
+				data[type] = dt.getData(type);
+			} catch {
+				/* a type the browser won't hand out */
+			}
+		}
+		const external: ExternalDropData = { types, files: [...dt.files], data };
+		dragLogger.info(`External drop: ${types.join(', ')} -> ${hit.node?.path ?? 'root'} (${hit.position})`, { files: external.files.length });
+		this.onExternalDropHandler?.(this._ctx({
+			target: hit.node ? this.getNodeRef(hit.node) : null,
+			position: hit.position,
+			external,
+			event
+		}));
 	}
 
 	private _resetPointerState() {

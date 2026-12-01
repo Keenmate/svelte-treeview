@@ -93,11 +93,11 @@
 	text-align: center;
 }
 
-/* Armed (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — the zone
-   tints; the one under the pointer keeps the engaged look (web-dropzone's armed card). */
-.stv__container--armed .stv__drop-placeholder:not(.stv__drop-placeholder--active) {
-	background-color: var(--stv-drop-placeholder-bg-armed) !important;
-	border-color: var(--stv-drop-placeholder-border-color-armed) !important;
+/* Drop-active (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — the zone
+   tints; the one under the pointer keeps the engaged look (web-dropzone's drop-active card). */
+.stv__container--drop-active .stv__drop-placeholder:not(.stv__drop-placeholder--active) {
+	background-color: var(--stv-drop-placeholder-bg-drop-active) !important;
+	border-color: var(--stv-drop-placeholder-border-color-drop-active) !important;
 }
 
 /* Whole-tree drop zone (isTreeDropZoneEnabled): the whole .stv__container becomes one drop
