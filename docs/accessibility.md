@@ -86,7 +86,7 @@ Hold `Shift` together with any movement key to extend the highlight range from t
 | `Shift+End` | Extend selection to the last visible node |
 | `Shift+PageDown` | Extend selection forward ~10 visible nodes |
 | `Shift+PageUp` | Extend selection back ~10 visible nodes |
-| `Ctrl+A` / `Cmd+A` | Select every visible selectable node |
+| `Ctrl+A` (`⌘A` on macOS) | Select every visible selectable node |
 
 ### Pointer modifiers (`selectionMode='multiple'`)
 

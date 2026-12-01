@@ -127,6 +127,12 @@ test.describe('Clipboard transform (rc12 data-flow)', () => {
 		await expect.poll(() => countByName(page, 'a2.txt')).toBe(0);
 	});
 
+	test('Mod+Backspace removes a leaf too (⌘⌫ — a Mac keyboard\'s "delete" key sends Backspace)', async ({ page }) => {
+		await clickNode(page, 'a2.txt');
+		await page.keyboard.press('ControlOrMeta+Backspace');
+		await expect.poll(() => countByName(page, 'a2.txt')).toBe(0);
+	});
+
 	test('Delete is blocked for a node with subnodes, with a warning', async ({ page }) => {
 		await clickNode(page, 'Folder A');
 		await page.keyboard.press('Delete');

@@ -29,7 +29,7 @@
 		transform var(--stv-transition-normal) var(--stv-ease-standard);
 }
 
-/* Copy operation cursor (Ctrl+drag with isCopyAllowed enabled) */
+/* Copy operation cursor (Ctrl+drag, Option+drag on macOS, with isCopyAllowed enabled) */
 .stv__node-content--drop-copy {
 	cursor: copy !important;
 }

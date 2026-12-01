@@ -73,7 +73,7 @@
 	let dropZoneLayout = $state<'around' | 'before' | 'after' | 'wave' | 'wave2'>('around');
 	let dropZoneStart = $state<number | string>('33%');
 	let dropZoneMaxWidth = $state(120);
-	let isCopyAllowed = $state(false); // Enable Ctrl+drag to copy
+	let isCopyAllowed = $state(false); // Enable Ctrl+drag (Option+drag on macOS) to copy
 	let showDropZoneWhenEmpty = $state(true); // Keep the target tree's drop zone visible + paste-ready while empty
 	let highlightOnPageDrag = $state(true); // Arm the target as soon as a node is dragged anywhere
 	let handleKeyboardShortcuts = $state(true); // Built-in Ctrl/Cmd+C/X/V + Delete + CUA aliases
@@ -717,7 +717,7 @@
 <div class="card">
 	<h2>DD01 · Drag Between Trees</h2>
 	<p>
-		<strong>Source tree (left):</strong> Drag to reorganize nodes (move). Enable "Allow Ctrl+drag to copy" then hold Ctrl
+		<strong>Source tree (left):</strong> Drag to reorganize nodes (move). Enable "Allow Ctrl+drag to copy" then hold Ctrl (Option on macOS)
 		while dragging to copy nodes. With <code>selectionMode="multiple"</code> (default below), Ctrl/Shift+click multiple
 		nodes and drag any one of them &mdash; the whole selected set moves together.
 		<strong>🔒 File C (pinned)</strong> has <code>isDraggable:false</code> &mdash; it shows no grab cursor and won't start
@@ -804,7 +804,7 @@
 		{/if}
 		<label>
 			<input type="checkbox" bind:checked={isCopyAllowed} />
-			Allow Ctrl+drag to copy
+			Allow Ctrl+drag (Option on macOS) to copy
 		</label>
 		<label>
 			<input type="checkbox" bind:checked={showDropZoneWhenEmpty} />
@@ -1579,7 +1579,7 @@ beforeDragStartCallback={(ctx) => {
 			<code>onNodeDrop</code> receives one context object. <code>source</code> / <code>target</code> are node refs
 			(<code>{'{ path, node, parent, siblings }'}</code>); <code>position</code> is <code>'before'</code>,
 			<code>'after'</code> or <code>'child'</code>; <code>operation</code> is <code>'move'</code> or <code>'copy'</code>
-			(Ctrl+drag); <code>dragged</code> is the whole dragged set; <code>dropped</code> what the library placed.
+			(Ctrl+drag, Option+drag on macOS); <code>dragged</code> is the whole dragged set; <code>dropped</code> what the library placed.
 		</p>
 		<pre>{`onNodeDrop={({ source, target, position, operation, dragged, dropped }) => {
   if (target === null) {
@@ -1638,7 +1638,7 @@ beforeDragStartCallback={(ctx) => {
 			<tr><td><code>stv__node-content--dragover-highlight</code></td><td>Dragging over a node</td><td>Highlights the drop target with a background color</td></tr>
 			<tr><td><code>stv__node-content--dragover-glow</code></td><td>Dragging over a node</td><td>Alternative glow effect for the drop target</td></tr>
 			<tr><td><code>stv__node-content--glow-before</code> / <code>-after</code> / <code>-child</code></td><td>Glow mode: the resolved drop position</td><td>Top / bottom border glow with an arrow, or a tinted background for a child drop</td></tr>
-			<tr><td><code>stv__node-content--drop-copy</code></td><td>The drop will copy (Ctrl+drag)</td><td>Copy cursor on the target</td></tr>
+			<tr><td><code>stv__node-content--drop-copy</code></td><td>The drop will copy (Ctrl+drag, Option+drag on macOS)</td><td>Copy cursor on the target</td></tr>
 			<tr><td><code>stv__node-content--dragged</code></td><td>The dragged source rows (left in place)</td><td>Default: <code>--stv-dragged-opacity</code> + left-anchored <code>--stv-dragged-scale</code>. Replace via <code>draggedNodeClass</code> (DD01)</td></tr>
 			<tr><td><code>stv__node-content--drag-denied</code> + <code>stv__drag-denied-badge</code></td><td>Long-press on a node that can't be dragged</td><td>A short "can't move this" flash</td></tr>
 			<tr><td><code>stv__drop-zones</code> / <code>stv__drop-zone--before</code> / <code>--child</code> / <code>--after</code></td><td>Floating mode: drag over a node</td><td>The popup zone buttons; <code>--active</code> on the one under the pointer</td></tr>

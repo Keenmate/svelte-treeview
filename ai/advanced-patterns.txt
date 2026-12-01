@@ -191,7 +191,7 @@ Built-in keys:
   it (focus stays), on an open node moves to the first child; ArrowLeft on an open node collapses it
   (focus stays), else moves to the parent; * expands every sibling. Methods expandOrFocusFirstChild /
   collapseOrFocusParent / expandSiblings (overridable). dir="rtl" swaps Left / Right. = web-treeview.
-- Ctrl/Cmd+A: select every visible selectable node (multiple mode).
+- Ctrl/Cmd+A: select every visible selectable node (multiple mode). Ctrl+Backspace / ⌘⌫ deletes like Delete.
 - keyBindings: rebind keys over the preset — chord (shortcut syntax 'Plus', 'Shift+End', '*') → action
   NAME from the closed set NAVIGATION_ACTIONS, or null (key ignored). Merged per chord; unknown names
   warned + ignored. Exact modifiers. Own preset: { ...WAI_ARIA_KEY_BINDINGS, Plus: 'expandSiblings' }.

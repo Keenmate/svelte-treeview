@@ -482,7 +482,7 @@ Returns: PasteResult = { success, count, skipped, error? }
 
 BUILT-IN KEYBOARD SHORTCUTS
 ---------------------------
-isKeyboardShortcutsEnabled (default true; false = opt out) enables Ctrl/Cmd+C/X/V,
+isKeyboardShortcutsEnabled (default true; false = opt out) enables Ctrl/Cmd+C/X/V (Mod: ⌘ on Apple, Ctrl elsewhere), Delete or Ctrl/Cmd+Backspace,
 Delete, Esc (cancel cut), plus classic aliases Ctrl+Insert / Shift+Insert /
 Shift+Delete. Shortcuts are FOCUS-SCOPED to the tree's .stv__container
 (tabindex=0): they only fire when focus is inside the tree.

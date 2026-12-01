@@ -142,7 +142,7 @@ Full reference: [FlexSearch options](https://github.com/nextapps-de/flexsearch#o
   // ctx = NodeDropContext: { source, target, dragged, dropped, position, operation, event }
   function onDrop(ctx) {
     console.log(`Dropped ${ctx.source.node?.data?.name} ${ctx.position} ${ctx.target?.node?.data?.name ?? 'the root'}`);
-    // position is 'before', 'after', or 'child'; operation is 'move' or 'copy' (Ctrl+drag)
+    // position is 'before', 'after', or 'child'; operation is 'move' or 'copy' (Ctrl+drag (Option+drag on macOS))
     // dropped = the nodes the tree placed (null when the consumer places them, e.g. cross-tree)
   }
 </script>

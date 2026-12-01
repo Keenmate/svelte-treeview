@@ -6,7 +6,8 @@ spec pinning a known bug that isn't fixed yet is `test.fixme` / `test.fail` with
 
 The first three-browser run (2026-12-01, `npm run test:e2e:all`): Chromium and Firefox green,
 WebKit 4 failures (#1 – #4). Since specs wait for the ready signal (loadFixture), #2 and #4 no
-longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits for the core resync.
+longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits for the core resync
+(and with it the `Mod` shortcuts on WebKit).
 
 ---
 
@@ -16,7 +17,10 @@ longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits 
   first. Playwright's WebKit on Windows reports a Mac UA (`Macintosh … Safari`) but
   `navigator.platform` `Win32`.
 - **Symptom:** `menu-actions.spec.ts` "item shortcut is shown formatted" sees `⌃K` instead of
-  `Ctrl+K`; `Mod` resolves to Meta.
+  `Ctrl+K`; `Mod` resolves to Meta. Since the built-in shortcuts use `Mod` and a copy-drag reads
+  Option on Apple (2026-12-01), WebKit also fails `keyboard-nav` Ctrl+A, `disabled-readonly`
+  Ctrl+C, `event-context` copy / cut, `clipboard-transform` Mod+Backspace and the two Ctrl
+  copy-drags in `drag-drop` — each presses Ctrl where the tree waits for ⌘ / Option.
 - **Where it bites users:** any browser whose UA claims Mac on another OS (WebKit builds, UA
   spoofing): menu shortcuts read as Mac glyphs and `Mod+…` key bindings expect ⌘.
 - **Possible fix:** core 388aa47 checks `navigator.platform` before the UA; 2aa5627 adds the page

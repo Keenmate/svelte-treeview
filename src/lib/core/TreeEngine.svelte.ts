@@ -61,6 +61,7 @@ import type { TreeMenuContext, TreeMenuEntry, TreeMenuItem, TreeAction, TreeActi
 import type { MenuItem, ResolvedActionItem } from '../vendor/actions/types.js';
 import { runAction } from '../vendor/actions/resolve.js';
 import { matchesShortcut, isTypingTarget } from '../vendor/actions/shortcut.js';
+import { getEnvironment } from '../vendor/core/environment/environment.js';
 import { animateOut, readAnimationMs, type AnimateOutHandle } from '../vendor/core/dom/animate-out.js';
 import { ICON_CSS, renderIcon, type IconRenderContext, type RenderIconCallback } from '../vendor/core/dom/render-icon.js';
 import { adoptStyles } from '../vendor/core/dom/adopt-styles.js';
@@ -791,7 +792,7 @@ export interface TreeEngineProps<T> {
 	dropZoneStart?: number | string;
 	/** max width in pixels for wave layouts */
 	dropZoneMaxWidth?: number;
-	/** Enable Ctrl+drag to copy instead of move (default: false) */
+	/** Enable Ctrl+drag (Option+drag on macOS) to copy instead of move (default: false) */
 	isCopyAllowed?: boolean;
 	/** Auto-handle same-tree copy operations (default: true). Set to false for external DB/API handling. */
 	shouldAutoHandleCopy?: boolean;
@@ -1154,6 +1155,13 @@ function getBuiltInAction(action: string | undefined) {
  * svelte-treeview-canvas, a custom layout via `createTreeEngine`). Callbacks never see it — their
  * ctx carries {@link TreeEngine.controller}, the public facade (core/tree-controller.ts).
  */
+/** A copy-drag's modifier: Option on Apple platforms (Finder; Ctrl+press there is the secondary
+ *  click), Ctrl elsewhere. = web-treeview. */
+function isCopyModifierPressed(event: { ctrlKey: boolean; altKey: boolean } | null | undefined): boolean {
+	if (!event) return false;
+	return getEnvironment().isApple ? event.altKey : event.ctrlKey;
+}
+
 export class TreeEngine<T> {
 	/** The public controller (frozen facade, core SPEC §12.34) — what every ctx carries. */
 	readonly controller: TreeController<T> = createTreeController(this);
@@ -3996,8 +4004,8 @@ export class TreeEngine<T> {
 			return;
 		}
 
-		// Ctrl/Cmd+A selects every visible selectable node (multiple mode; = web-treeview).
-		if (matchesShortcut(event, 'Ctrl+A') || matchesShortcut(event, 'Meta+A')) {
+		// Mod+A (Ctrl+A, ⌘A on Apple) selects every visible selectable node (multiple mode; = web-treeview).
+		if (matchesShortcut(event, 'Mod+A')) {
 			event.preventDefault();
 			this.selectAll();
 			return;
@@ -4040,22 +4048,21 @@ export class TreeEngine<T> {
 	 * true when it consumed the event (caller should preventDefault + stop). A consumer
 	 * `beforeKeydownCallback` runs BEFORE this in Tree.svelte, so it can override or suppress any
 	 * of these. Shared by Tree.svelte and the canvas renderer.
-	 *   Ctrl/Cmd+C copy · Ctrl/Cmd+X cut · Ctrl/Cmd+V paste (into focused node / root,
-	 *   via nodeInputTransformationCallback) · Delete remove selection · Escape cancel cut.
+	 *   Mod+C copy · Mod+X cut · Mod+V paste (into focused node / root, via
+	 *   nodeInputTransformationCallback) · Delete / Mod+Backspace remove selection · Escape cancel cut.
+	 *   Mod = ⌘ on Apple platforms, Ctrl elsewhere (core shortcut syntax); a Mac keyboard's
+	 *   "delete" key sends Backspace, hence ⌘⌫ (= Finder).
 	 *   Classic CUA aliases too: Ctrl+Insert copy · Shift+Insert paste · Shift+Delete cut.
 	 * @internal
 	 */
 	handleShortcutKeydown(event: KeyboardEvent): boolean {
 		if (!this.isKeyboardShortcutsEnabled) return false;
-		const mod = event.ctrlKey || event.metaKey;
-		const key = event.key.toLowerCase();
 		// Classic CUA (old-school) aliases alongside the modern C/X/V:
 		//   Ctrl+Insert = copy · Shift+Insert = paste · Shift+Delete = cut.
-		const isInsert = event.key === 'Insert';
 
 		// Each branch returns false (not consumed) when there's nothing to act on, so an
 		// empty selection lets the browser's native Ctrl+C/V (text copy/paste) through.
-		if ((mod && key === 'c') || (event.ctrlKey && isInsert)) {
+		if (matchesShortcut(event, 'Mod+C') || matchesShortcut(event, 'Ctrl+Insert')) {
 			const p = this._shortcutSelectionPaths();
 			if (!p.length) return false;
 			this.copyNodes(p);
@@ -4063,21 +4070,21 @@ export class TreeEngine<T> {
 		}
 		// Read-only: copy above still works; cut / paste / delete change the data — off.
 		if (this.isReadonly) return false;
-		// Cut — Ctrl/Cmd+X or Shift+Delete. Checked before the plain-Delete branch below
+		// Cut — Mod+X or Shift+Delete. Checked before the plain-Delete branch below
 		// so Shift+Delete cuts rather than deletes.
-		if ((mod && key === 'x') || (event.shiftKey && event.key === 'Delete')) {
+		if (matchesShortcut(event, 'Mod+X') || matchesShortcut(event, 'Shift+Delete')) {
 			const p = this._shortcutSelectionPaths();
 			if (!p.length) return false;
 			this.cutNodes(p);
 			return true;
 		}
-		if ((mod && key === 'v') || (event.shiftKey && isInsert)) {
+		if (matchesShortcut(event, 'Mod+V') || matchesShortcut(event, 'Shift+Insert')) {
 			if (!hasClipboard()) return false;
 			this.pasteNodes(this.focusedNode?.path ?? '', this.inputTransformHandler ?? null, 'child');
 			return true;
 		}
-		// Delete selection — plain Delete only (Shift+Delete was cut, handled above).
-		if (event.key === 'Delete' && !event.shiftKey) {
+		// Delete selection — plain Delete (Shift+Delete was cut, handled above) or Mod+Backspace.
+		if ((event.key === 'Delete' && !event.shiftKey) || matchesShortcut(event, 'Mod+Backspace')) {
 			if (!this._shortcutSelectionPaths().length) return false;
 			this.deleteNodes();
 			return true;
@@ -5693,9 +5700,7 @@ export class TreeEngine<T> {
 		event: PointerEvent
 	): Promise<boolean> {
 		let operation: DropOperation = 'move';
-		const ctrlKey = event?.ctrlKey === true;
-
-		if (this.isCopyAllowed && ctrlKey) {
+		if (this.isCopyAllowed && isCopyModifierPressed(event)) {
 			operation = 'copy';
 		}
 
@@ -6012,7 +6017,7 @@ export class TreeEngine<T> {
 	private _updatePointerHover(el: Element | null, event: PointerEvent) {
 		const ctx = this._resolveDropContext(el);
 		const targetCtrl = ctx?.controller ?? this;
-		const operation: DropOperation = this.isCopyAllowed && event.ctrlKey ? 'copy' : 'move';
+		const operation: DropOperation = this.isCopyAllowed && isCopyModifierPressed(event) ? 'copy' : 'move';
 		this.currentDropOperation = operation;
 
 		// Cursor over a floating overlay button (floating dropZoneMode): the buttons sit OFF the

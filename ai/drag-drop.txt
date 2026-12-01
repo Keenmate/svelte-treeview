@@ -8,7 +8,7 @@ CRITICAL: Drag and drop is DISABLED by default
 - Three drop positions: before, after, child
 - Same-tree and cross-tree moves
 - Touch support for mobile
-- Copy operations with Ctrl+drag
+- Copy operations with Ctrl+drag (Option+drag on macOS)
 - Async validation with beforeDropCallback
 - Per-node drop position restrictions
 
@@ -235,7 +235,7 @@ Return values:
 
 COPY OPERATION (Ctrl+Drag)
 --------------------------
-Enable copying with Ctrl+drag:
+Enable copying with Ctrl+drag (Option+drag on macOS):
 
 <Tree
   isCopyAllowed={true}

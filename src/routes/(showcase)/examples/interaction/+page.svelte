@@ -341,7 +341,7 @@
 		<kbd>Click</kbd> picks one node,
 		<kbd>Ctrl/Cmd+Click</kbd> toggles individual nodes,
 		<kbd>Shift+Click</kbd> range-selects, and
-		<kbd>Ctrl+A</kbd> selects all (click the tree first for focus).
+		<kbd>Ctrl/Cmd+A</kbd> selects all (click the tree first for focus).
 		<code>rangeSelectionMode</code> controls whether a Shift range includes collapsed children.
 		Pick a <strong>Selected style</strong> below and build up a set to see it on every row.
 	</p>
@@ -591,7 +591,7 @@
 					<li><kbd>Home</kbd> / <kbd>End</kbd> &mdash; First / last visible node</li>
 					<li><kbd>PageUp</kbd> / <kbd>PageDown</kbd> &mdash; 10 nodes up / down</li>
 					<li><kbd>Shift</kbd> + the moves above &mdash; Extend the selection (multiple mode)</li>
-					<li><kbd>Ctrl+A</kbd> &mdash; Select all (multiple mode)</li>
+					<li><kbd>Ctrl/Cmd+A</kbd> &mdash; Select all (multiple mode)</li>
 					<li><kbd>Escape</kbd> &mdash; Cancel a pending cut, otherwise clear the selection</li>
 				</ul>
 			</div>

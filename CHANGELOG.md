@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Changed — shortcuts use the platform's modifier: Ctrl, or ⌘ / Option on macOS (2026-12-01, = web-treeview)
+
+- Copy / cut / paste and select-all are core `Mod` shortcuts: `Mod+C` / `Mod+X` / `Mod+V` / `Mod+A` = ⌘ on Apple platforms, Ctrl elsewhere. Before, Ctrl **and** Meta worked everywhere — Ctrl+C copied on a Mac and Win+C was claimed on Windows. The CUA aliases (Ctrl+Insert, Shift+Insert, Shift+Delete) stay.
+- Delete also answers to `Mod+Backspace` (⌘⌫, like Finder): a Mac keyboard's "delete" key sends Backspace, so the tree's Delete needed Fn.
+- A copy-drag (`isCopyAllowed`) reads Option on Apple platforms (Finder's copy modifier; Ctrl+press there is the secondary click), Ctrl elsewhere.
+
 ### Changed — the empty drop zone has web-treeview's look (2026-12-01)
 
 - The empty-tree drop placeholder (`isEmptyDropPlaceholderShown`, or any drag over an empty tree) now looks like web-treeview's: an icon above the label, a thin 45% dashed accent border and a calmer tint at rest; engaged (hover / a drag over it) = a soft radial spotlight, a solid border, a lift shadow and a small icon bob (stops under `motion="none"`). New tokens `--stv-drop-placeholder-accent`, `-icon`, `-icon-size`, `-border-style-hover`; `-border`, `-bg`, `-bg-hover` and `-box-shadow-hover` have new defaults (`-bg-hover` is now a gradient, so the zone uses `background`, not `background-color`). Guarded by e2e/drop-target-tokens.spec.ts (= web-treeview's spec).

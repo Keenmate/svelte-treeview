@@ -71,7 +71,7 @@ Without both requirements, no search indexing will occur.
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `expandLevel` | `number \| null` | `0` | Automatically expand nodes up to this level (`0` = only the roots are visible, nothing expanded) |
-| `isKeyboardShortcutsEnabled` | `boolean` | `true` | Built-in clipboard / delete shortcuts (Ctrl/Cmd+C/X/V, Delete, Esc, Ctrl+Insert / Shift+Insert / Shift+Delete), focus-scoped to the tree. `false` = opt out |
+| `isKeyboardShortcutsEnabled` | `boolean` | `true` | Built-in clipboard / delete shortcuts (Ctrl/Cmd+C/X/V, Delete or Ctrl/Cmd+Backspace, Esc, Ctrl+Insert / Shift+Insert / Shift+Delete), focus-scoped to the tree. `false` = opt out |
 | `isDisabled` | `boolean` | `false` | No user interaction at all — no check, select, expand / collapse, drag, drop, clipboard, context menu or keyboard; out of the tab order, `aria-disabled="true"`, dimmed (`--stv-disabled-tree-opacity`); an open context menu closes. Calls from code still work. Same as web-treeview's `disabled` |
 | `isReadonly` | `boolean` | `false` | The user can't change the data — no check, drag, drop, cut / paste / delete (shortcuts and built-in menu items, which show disabled), no sort from the menu — but the tree stays focusable: keyboard navigation, expand / collapse, selection and copy work. Not dimmed. Calls from code still work. Same as web-treeview's `readonly` |
 | `shouldAlignNodeIcons` | `boolean` | `true` | Reserve the icon column so labels align on rows without an icon |
@@ -112,7 +112,7 @@ Without both requirements, no search indexing will occur.
 | `dropZoneLayout` | `string` | `'around'` | Zone arrangement: `'around'`, `'before'` (row above the node), `'after'` (row below the node), `'wave'`, `'wave2'` |
 | `dropZoneStart` | `number \| string` | `33` | Where zones start horizontally (number=%, string=CSS value) |
 | `dropZoneMaxWidth` | `number` | `120` | Max width in pixels for wave layouts |
-| `isCopyAllowed` | `boolean` | `false` | Enable Ctrl+drag to copy instead of move |
+| `isCopyAllowed` | `boolean` | `false` | Enable Ctrl+drag (Option+drag on macOS) to copy instead of move |
 | `isExternalDropEnabled` | `boolean` | `false` | Accept native drops from OUTSIDE the tree — files from the desktop, text, a link or HTML from another page or app. The library inserts nothing: `onExternalDrop` gets `{ target, position, external: { types, files, data }, event }`. Lands on the node under the pointer (its allowed positions apply), else the tree root. Off while `dragDropMode` is `'none'`, disabled or read-only. Tree nodes never come this way (the tree's own drag is a pointer drag and can't leave its page) |
 | `getIsExternalDropAllowedCallback` | `(ctx: ExternalDragOverContext<T>) => boolean` | `undefined` | Accept or refuse an external drag over a target: `false` = no drop here. Asked on every `dragover` and once more at the drop; only `ctx.types` is known before the drop (e.g. accept `'Files'` only) |
 | `shouldHighlightOnPageDrag` | `boolean` | `false` | Mark the tree drop-active while a node is dragged anywhere on the page (any tree): `.stv__container--drop-active` + `data-drop-active`, `controller.isDropActive`, and an empty tree shows its drop zone at once (`--stv-drop-placeholder-bg-drop-active` / `-border-color-drop-active`). Never drop-active with `dragDropMode="none"`, disabled or read-only. = web-treeview `highlight-on-page-drag` |
@@ -360,7 +360,7 @@ Three independent concerns, each with the same method shape. `opts` is always `T
 |--------|------------|-------------|
 | `selectNode` | `path: string, mode?: SelectMode, opts?` | Select one node. `mode`: `'replace'` (plain click, default), `'toggle'` (Ctrl+click), `'range'` (Shift+click from cursor) |
 | `selectNodes` | `paths: string[], opts?` | Add nodes to the selection (**additive**; in single selection mode the first path replaces the selection) |
-| `selectAll` | `opts?` | Select every visible selectable node (Ctrl+A); multiple selection mode only |
+| `selectAll` | `opts?` | Select every visible selectable node (Ctrl/Cmd+A); multiple selection mode only |
 | `clearSelection` | `paths?: string[], opts?` | Clear the given paths, or all when omitted |
 | `checkNode` | `path: string, opts?` | Check one node (cascades to descendants in cascade mode) |
 | `checkNodes` | `paths: string[], opts?` | Check nodes (**additive**) |
