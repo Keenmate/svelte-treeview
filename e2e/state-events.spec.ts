@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 /**
  * Expand family (web-treeview parity) on /test/state-events: bind:expandedPaths,
@@ -98,15 +98,13 @@ test('expandAll / collapseAll fire only onExpandedChange (no gate, no per-node e
 test('isSilent updates expandedPaths without events (the before* gate still runs, like web)', async ({ page }) => {
 	await page.getByTestId('expand-silent').click();
 	await expect.poll(() => expanded(page)).toEqual(['2']);
-	await page.waitForTimeout(100);
-	expect(await log(page)).toEqual(['before:2:ctrl']);
+	expect(await expectUnchanged(() => log(page))).toEqual(['before:2:ctrl']);
 });
 
 test('assigning bind:expandedPaths replaces the expanded state silently', async ({ page }) => {
 	await page.getByTestId('assign-expanded').click();
 	await expect(page.locator('.stv__node[data-tree-path="2.1"]')).toBeVisible();
-	await page.waitForTimeout(100);
-	expect(await log(page)).toEqual([]);
+	expect(await expectUnchanged(() => log(page))).toEqual([]);
 });
 
 test('accordion collapses the expanded sibling and fires collapse for it', async ({ page }) => {

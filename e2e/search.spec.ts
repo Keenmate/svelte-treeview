@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * E2E coverage for /test/search (minimal fixture page; /examples/search is
@@ -82,7 +82,7 @@ async function fillUntilCounter(page: Page, query: string, match: RegExp | strin
 			async () => {
 				await input.fill('');
 				await input.fill(query);
-				await page.waitForTimeout(150);
+				await waitForFrames(page);
 				return (await searchCounter(page).textContent()) ?? '';
 			},
 			{ timeout: 20_000 }
@@ -177,7 +177,7 @@ test.describe('Filter mode (default)', () => {
 				async () => {
 					await input.fill('');
 					await input.fill('london');
-					await page.waitForTimeout(150);
+					await waitForFrames(page);
 					return (await searchCounter(page).textContent()) ?? '';
 				},
 				{ timeout: 20_000 }

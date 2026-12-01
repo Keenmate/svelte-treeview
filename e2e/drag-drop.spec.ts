@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * E2E coverage for the drag-and-drop test fixture at /test/drag-drop.
@@ -682,7 +682,6 @@ test.describe('touch drag', () => {
 		const y = box.y + box.height / 2;
 
 		await dispatchTouch(page, src, 'touchstart', x, y);
-		await page.waitForTimeout(400);
 
 		// Ghost element is appended to document.body during a touch drag.
 		await expect(page.locator('.stv__touch-ghost')).toHaveCount(1);
@@ -711,12 +710,12 @@ test.describe('touch drag', () => {
 		const dy = dstBox.y + dstBox.height * 0.75; // bottom-quarter → after
 
 		await dispatchTouch(page, src, 'touchstart', sx, sy);
-		await page.waitForTimeout(400); // > 300ms long-press
+		await expect(page.locator('.stv__touch-ghost')).toHaveCount(1); // the 300 ms long press engaged
 		// Touchmove is captured at the document level by the controller, so it
 		// can be dispatched anywhere — pointing at the destination element keeps
 		// the test self-documenting.
 		await dispatchTouch(page, dst, 'touchmove', dx, dy);
-		await page.waitForTimeout(50);
+		await waitForFrames(page);
 		await dispatchTouch(page, dst, 'touchend', dx, dy);
 
 		await expect(page.getByTestId('touch-drop-count')).toHaveText('1');

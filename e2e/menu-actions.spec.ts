@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 /**
  * Context-menu model (web-treeview parity) on /test/menu-actions: built-in action names with
@@ -94,8 +94,7 @@ test('beforeActionCallback false cancels the built-in and onAction', async ({ pa
 	await page.getByTestId('block').click();
 	await openMenu(page, 'A');
 	await menuItem(page, 'Expand all').click();
-	await page.waitForTimeout(100);
-	expect(await expanded(page)).toEqual([]);
+	expect(await expectUnchanged(() => expanded(page))).toEqual([]);
 	const entries = (await log(page)).filter((e) => !e.startsWith('menu:'));
 	expect(entries).toEqual(['before:expand-all:-']);
 });

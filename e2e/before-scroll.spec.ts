@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 /**
  * beforeScrollCallback + scrollToPath's shouldRevealContainer (REVIEW §4 scroll-container; = web-treeview's
@@ -104,8 +104,7 @@ test('keyboard: source "keyboard", nearest + instant, no reveal; false keeps the
 	const before = await boxScrollTop(page);
 	await page.keyboard.press('End');
 	await expect.poll(() => focusedPath(page)).not.toBe('1.11');
-	await page.waitForTimeout(150);
-	expect(await boxScrollTop(page)).toBe(before);
+	expect(await expectUnchanged(() => boxScrollTop(page))).toBe(before);
 });
 
 test('paste into a node: source "paste", nearest', async ({ page }) => {

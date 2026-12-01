@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * E2E coverage for /test/interaction (minimal fixture page; /examples/interaction
@@ -309,12 +309,13 @@ test.describe('Click Behavior tree', () => {
 		const docs = nodeInCard(card, '1');
 		await expect(nodeInCard(card, '1.1')).toBeVisible();
 
+		await page.clock.install(); // the double-click window is Date.now()-based
 		await nodeContent(docs).click();
 		await expect(nodeInCard(card, '1.1')).toBeHidden();
 
 		// Gap > 400ms so the re-click reads as a distinct single click, not a
 		// double-click (which the controller consumes as a single open gesture).
-		await page.waitForTimeout(450);
+		await page.clock.fastForward(450);
 		await nodeContent(docs).click();
 		await expect(nodeInCard(card, '1.1')).toBeVisible();
 	});
@@ -348,8 +349,8 @@ test.describe('Click Behavior tree', () => {
 		const docs = nodeContent(nodeInCard(card, '1'));
 		await docs.click();
 		await docs.click(); // within 400 ms: the double — consumed, no second toggle
-		await page.waitForTimeout(450);
-		await expect(nodeInCard(card, '1.1')).toBeHidden();
+		await expect(nodeInCard(card, '1.1')).toBeHidden(); // the first click's collapse (animated)
+		expect(await expectUnchanged(() => nodeInCard(card, '1.1').isVisible())).toBe(false); // and no re-open
 		await expect(outputValue(card, 'Focused Node')).toHaveText('(none)');
 	});
 

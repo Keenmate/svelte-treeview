@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * Regression: search hit in a collapsed deep branch must expand ancestors AND
@@ -20,6 +20,14 @@ import { test, expect, type Page } from './fixtures';
 const TARGET_NAME = 'ZZTARGETUNIQUE';
 const TARGET_PATH = '9.7.10';
 
+/** The row's box sits inside the scroll container's viewport (±1px). */
+async function isInsideContainer(page: Page, row: Locator): Promise<boolean> {
+	const containerBox = await page.getByTestId('scroll-container').boundingBox();
+	const rowBox = await row.boundingBox();
+	if (!containerBox || !rowBox) return false;
+	return rowBox.y >= containerBox.y - 1 && rowBox.y + rowBox.height <= containerBox.y + containerBox.height + 1;
+}
+
 async function fillUntilCounter(page: Page, query: string, expected: string) {
 	const input = page.getByTestId('search-input');
 	await expect
@@ -27,7 +35,7 @@ async function fillUntilCounter(page: Page, query: string, expected: string) {
 			async () => {
 				await input.fill('');
 				await input.fill(query);
-				await page.waitForTimeout(150);
+				await waitForFrames(page);
 				return (await page.getByTestId('result-count').textContent()) ?? '';
 			},
 			{ timeout: 15_000 }
@@ -50,16 +58,8 @@ test('search-result navigation expands ancestors and scrolls a collapsed-branch 
 	await expect(targetRow).toBeVisible();
 	await expect(targetRow.locator('.node-name')).toHaveText(TARGET_NAME);
 
-	// Wait for the smooth scroll to settle before measuring positions.
-	await page.waitForTimeout(800);
-
-	// The row's bounding rect must sit inside the scroll container's viewport.
-	const container = page.getByTestId('scroll-container');
-	const containerBox = await container.boundingBox();
-	const rowBox = await targetRow.boundingBox();
-	if (!containerBox || !rowBox) throw new Error('missing bounding box');
-	expect(rowBox.y).toBeGreaterThanOrEqual(containerBox.y - 1);
-	expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(containerBox.y + containerBox.height + 1);
+	// The (smooth) scroll lands the row inside the scroll container's viewport.
+	await expect.poll(() => isInsideContainer(page, targetRow)).toBe(true);
 
 	// And the scroll-highlight class must be applied to the matched row.
 	await expect(targetRow.locator('.stv__node-content').first()).toHaveClass(/stv__node-content--scroll-highlight/);
@@ -73,7 +73,7 @@ test('sequential search to a different collapsed branch scrolls there too', asyn
 	await fillUntilCounter(page, TARGET_NAME, '1');
 	const first = page.locator(`.stv__node[data-tree-path="${TARGET_PATH}"]`).first();
 	await expect(first).toBeVisible();
-	await page.waitForTimeout(800);
+	await expect.poll(() => isInsideContainer(page, first)).toBe(true);
 
 	// Second search: a different collapsed branch nearer the top. The
 	// previously-expanded branch is still expanded, so the second target is
@@ -82,15 +82,7 @@ test('sequential search to a different collapsed branch scrolls there too', asyn
 	const secondPath = '2.3.10';
 	const second = page.locator(`.stv__node[data-tree-path="${secondPath}"]`).first();
 	await expect(second).toBeVisible();
-
-	await page.waitForTimeout(800);
-
-	const container = page.getByTestId('scroll-container');
-	const containerBox = await container.boundingBox();
-	const rowBox = await second.boundingBox();
-	if (!containerBox || !rowBox) throw new Error('missing bounding box');
-	expect(rowBox.y).toBeGreaterThanOrEqual(containerBox.y - 1);
-	expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(containerBox.y + containerBox.height + 1);
+	await expect.poll(() => isInsideContainer(page, second)).toBe(true);
 
 	await expect(second.locator('.stv__node-content').first()).toHaveClass(/stv__node-content--scroll-highlight/);
 });

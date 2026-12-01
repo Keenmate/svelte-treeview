@@ -95,10 +95,11 @@ test.describe('Event contexts', () => {
 	test('a click fires onNodeClick, then onSelectionChange, then onFocusChange (= web-treeview)', async ({ page }) => {
 		// The state is already applied when onNodeClick runs; the change events follow it,
 		// like native click → change.
+		await page.clock.install(); // the double-click window is Date.now()-based
 		await clickA(page, 'A1');
 		expect(await readLog(page, 'event-order')).toEqual(['click', 'selection', 'focus']);
 		await page.getByTestId('clear').click();
-		await page.waitForTimeout(450); // past the 400ms double-click window
+		await page.clock.fastForward(450); // past the 400ms double-click window
 		await clickA(page, 'A1'); // same node again: no change → only the click
 		expect(await readLog(page, 'event-order')).toEqual(['click']);
 	});

@@ -32,9 +32,8 @@ export default async function globalSetup(config: FullConfig) {
 	for (const route of routes) {
 		try {
 			await page.goto(`${baseURL}${route}`, { waitUntil: 'load', timeout: 30_000 });
-			// Briefly let the page settle so initial $effects / indexer / etc.
-			// can fire while we hold the page open.
-			await page.waitForTimeout(500);
+			// Let the page settle (initial $effects, the indexer's requests) while we hold it open.
+			await page.waitForLoadState('networkidle', { timeout: 10_000 });
 		} catch {
 			// If the page fails to warm we ignore it; the actual test will surface
 			// the real error with more context.

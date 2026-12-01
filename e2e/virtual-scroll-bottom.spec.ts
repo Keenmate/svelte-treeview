@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, waitForFrames, expectUnchanged } from './fixtures';
 
 test('virtual mode: rows are uniform height (no flatGap margin desync)', async ({ page }) => {
 	await page.addInitScript(() =>
@@ -6,11 +6,10 @@ test('virtual mode: rows are uniform height (no flatGap margin desync)', async (
 	);
 	await page.setViewportSize({ width: 448, height: 630 });
 	await page.goto('/examples/search');
-	await page.waitForTimeout(1000);
 
 	const el = page.locator('.stv__virtual-scroll').first();
-	await el.waitFor();
-	await page.waitForTimeout(300);
+	await el.locator('.stv__node').nth(2).waitFor();
+	await waitForFrames(page);
 
 	// Every rendered row must have the SAME pitch (no 2px gap rows) and zero margin-top.
 	const uniform = await el.evaluate((n: HTMLElement) => {
@@ -35,7 +34,10 @@ test('virtual mode: rows are uniform height (no flatGap margin desync)', async (
 	await el.evaluate((n: HTMLElement) => {
 		n.scrollTop = n.scrollHeight;
 	});
-	await page.waitForTimeout(400);
+	// the window re-renders for the new scrollTop: wait until the last row stops moving
+	const lastPath = () => el.evaluate((n: HTMLElement) => [...n.querySelectorAll('.stv__node')].at(-1)?.getAttribute('data-tree-path') ?? null);
+	await expect.poll(lastPath).not.toBe(null);
+	await expectUnchanged(lastPath);
 	const reach = await el.evaluate((n: HTMLElement) => {
 		const rows = Array.from(n.querySelectorAll('.stv__node')) as HTMLElement[];
 		const last = rows[rows.length - 1];

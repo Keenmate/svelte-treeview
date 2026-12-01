@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * E2E coverage for the keyboard-navigation test fixture at /test/keyboard-nav.
@@ -250,8 +250,7 @@ test('Ctrl+A does nothing in single mode', async ({ page }) => {
 	await page.getByTestId('btn-single').click();
 	await clickToFocus(page, '2');
 	await page.keyboard.press('ControlOrMeta+a');
-	await page.waitForTimeout(100);
-	await expect(page.getByTestId('highlighted-sorted')).toHaveText('2');
+	expect(await expectUnchanged(() => page.getByTestId('highlighted-sorted').textContent())).toBe('2');
 });
 
 // ── Home / End: jump to ends of visible flat list ──────────────────────────
@@ -464,8 +463,7 @@ test.describe('scrolling: keyboard moves always instant; --stv-scroll-behavior (
 		expect(before).toBeGreaterThan(0);
 		await page.keyboard.press('ArrowDown');
 		await expect(page.getByTestId('focused-path')).toHaveText('2');
-		await page.waitForTimeout(150); // the reveal runs after the render
-		expect(await hostTop()).toBe(before);
+		expect(await expectUnchanged(() => hostTop())).toBe(before); // the reveal runs after the render — and keeps it
 		await page.keyboard.press('End');
 		await expect(page.getByTestId('focused-path')).toHaveText('5');
 		const bottomGap = () =>
@@ -584,8 +582,7 @@ test("classic preset (default): * does nothing", async ({ page }) => {
 	await page.keyboard.press('Enter'); // collapse Root-A
 	await expect.poll(() => visibleCount(page)).toBe(11);
 	await page.keyboard.press('*');
-	await page.waitForTimeout(100);
-	expect(await visibleCount(page)).toBe(11);
+	expect(await expectUnchanged(() => visibleCount(page))).toBe(11);
 });
 
 test('dir="rtl" (classic): ArrowLeft expands + moves into the first child; ArrowRight goes back to the parent (= web-treeview)', async ({ page }) => {
@@ -630,9 +627,7 @@ test.describe('keyBindings — key chord → navigation action name, merged over
 		await expect(page.getByTestId('focused-path')).toHaveText('1.2');
 
 		await page.keyboard.press('Backspace'); // unbound: Root-A stays open
-		await page.waitForTimeout(100);
-		await expect(page.getByTestId('focused-path')).toHaveText('1.2');
-		expect(await visibleCount(page)).toBe(16);
+		expect(await expectUnchanged(async () => [await page.getByTestId('focused-path').textContent(), await visibleCount(page)])).toEqual(['1.2', 16]);
 	});
 
 	test('a binding replaces the preset entry for the same chord (alias spelling too)', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 /**
  * E2E coverage for keyboard clipboard (Ctrl/Cmd + C / X / V) + multi-select on the
@@ -183,8 +183,7 @@ test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 		const afterFirst = await tree(page).locator('.stv__node-content').count();
 		// Second paste should be a no-op — clipboard was cleared by the move.
 		await page.keyboard.press('Control+v');
-		await page.waitForTimeout(150);
-		expect(await tree(page).locator('.stv__node-content').count()).toBe(afterFirst);
+		expect(await expectUnchanged(() => tree(page).locator('.stv__node-content').count())).toBe(afterFirst);
 	});
 
 	test('Ctrl+C then Ctrl+V without moving pastes a sibling copy into the same folder', async ({ page }) => {

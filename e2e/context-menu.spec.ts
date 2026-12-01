@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * E2E coverage for /test/context-menu (minimal fixture page; the
@@ -98,7 +98,7 @@ async function rightClick(card: Locator, path: string) {
 	const content = nodeContent(nodeIn(card, path));
 	await expect(content).toBeVisible();
 	await content.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-	await content.page().waitForTimeout(50);
+	await waitForFrames(content.page());
 	await content.click({ button: 'right' });
 	await expect(menuIn(card)).toBeVisible();
 }

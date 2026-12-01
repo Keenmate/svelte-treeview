@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * ARIA tree semantics (WAI-ARIA tree pattern, REVIEW B22) + screen-reader announcements — the
@@ -244,7 +244,6 @@ test.describe('announcements', () => {
 		await expect(nodeByPath(s, '2.1')).toBeAttached(); // the drop happened
 		await search(page, 'silent', 'Ap');
 		await expect(nodeByPath(s, '3')).toHaveCount(0); // the search applied
-		await page.waitForTimeout(300);
-		expect((await region(page).count()) === 0 || (await region(page).textContent()) === '').toBe(true);
+		expect(await expectUnchanged(async () => (await region(page).count()) === 0 || (await region(page).textContent()) === '')).toBe(true);
 	});
 });

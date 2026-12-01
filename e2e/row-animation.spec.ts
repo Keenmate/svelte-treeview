@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * Row animation (docs/PLAN-row-animation.md) on /test/row-animation: on by default — part of
@@ -61,8 +61,7 @@ test('on: expandAll animates what it reveals (capped)', async ({ page }) => {
 test('on: a data reload re-renders without animating', async ({ page }) => {
 	await page.getByTestId('reload').click();
 	await expect(row(page, 'on', '1')).toBeVisible();
-	await page.waitForTimeout(100);
-	expect(await opening(page, 'on')).toEqual([]);
+	expect(await expectUnchanged(() => opening(page, 'on'))).toEqual([]);
 });
 
 test('motion="none": no reveal at all', async ({ page }) => {
@@ -99,8 +98,8 @@ test('collapse: toggling again mid-animation cancels it — the node stays open,
 	await expect.poll(() => closing(page, 'on')).toEqual(['3.1']);
 	await toggle(page, 'on', '3');
 	expect(await closing(page, 'on')).toEqual([]);
-	await page.waitForTimeout(1300);
-	await expect(row(page, 'on', '3.1')).toBeVisible();
+	// longer than the (slowed) collapse animation: a cancelled collapse never lands
+	expect(await expectUnchanged(() => row(page, 'on', '3.1').isVisible(), { duration: 1300 })).toBe(true);
 	await expect(row(page, 'on', '3.1')).not.toHaveAttribute('inert', '');
 	await expect(page.getByTestId('collapse-log')).toHaveText('');
 });
@@ -156,8 +155,7 @@ test('collapseAll under a non-collapsible root: only the rows that hide animate,
 test('collapseNodes on a non-collapsible node: nothing animates, nothing collapses, no event', async ({ page }) => {
 	await page.getByTestId('pinned-collapse-root').click();
 	expect(await closing(page, 'pinned')).toEqual([]);
-	await page.waitForTimeout(1300);
-	await expect(row(page, 'pinned', '1.1')).toBeVisible();
+	expect(await expectUnchanged(() => row(page, 'pinned', '1.1').isVisible(), { duration: 1300 })).toBe(true);
 	await expect(row(page, 'pinned', '1.1.1')).toBeVisible();
 	await expect(page.getByTestId('pinned-log')).toHaveText('');
 });

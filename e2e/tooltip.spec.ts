@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, expectUnchanged } from './fixtures';
 
 /**
  * Coverage for the node tooltip API (isNodeTooltipsShown + getNodeTooltipCallback
@@ -43,9 +43,8 @@ test.describe('node tooltip', () => {
 
 	test('callback: a node with empty text gets no tooltip', async ({ page }) => {
 		await row(page, 'tree-callback', '1.2').hover();
-		// Give it a beat; nothing should appear.
-		await page.waitForTimeout(100);
-		await expect(page.locator('.stv__tooltip')).toHaveCount(0);
+		// Nothing appears — watched past the 400 ms show delay.
+		expect(await expectUnchanged(() => page.locator('.stv__tooltip').count(), { duration: 700 })).toBe(0);
 	});
 
 	test('snippet: hover shows the rich content', async ({ page }) => {
@@ -60,8 +59,7 @@ test.describe('node tooltip', () => {
 	test('disabled: no tooltip when isNodeTooltipsShown is off', async ({ page }) => {
 		await page.getByTestId('toggle').click(); // off
 		await row(page, 'tree-callback', '1').hover();
-		await page.waitForTimeout(100);
-		await expect(page.locator('.stv__tooltip')).toHaveCount(0);
+		expect(await expectUnchanged(() => page.locator('.stv__tooltip').count(), { duration: 700 })).toBe(0);
 	});
 
 	// Core createTooltip behaviour (the action wraps it since the 2026-11-25 re-sync).
