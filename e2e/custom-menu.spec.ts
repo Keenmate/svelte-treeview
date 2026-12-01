@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Custom menu renderer on /test/custom-menu: a consumer-rendered menu over the public API

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * Motion level (vendored Keenmate core, SPEC §12.16) on /test/motion: the `motion` prop

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * REVIEW-2026-11-19 "plausible, not proven" list — the component-level ones (the ltree-level ones

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 /**
  * Search status API on /test/search-status: maxSearchResultCount truncation detection,

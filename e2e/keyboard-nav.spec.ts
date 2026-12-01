@@ -1,4 +1,4 @@
-import { test, expect, Page, Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for the keyboard-navigation test fixture at /test/keyboard-nav.

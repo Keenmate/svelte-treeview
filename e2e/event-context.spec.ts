@@ -1,4 +1,4 @@
-import { test, expect, Page, Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * E2E that asserts the EXACT context object each on* EVENT receives on

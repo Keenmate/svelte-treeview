@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * Labels (vendored Keenmate core /locale, SPEC §12.24) on /test/page-labels. Keys are flat

@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * E2E coverage for keyboard clipboard (Ctrl/Cmd + C / X / V) + multi-select on the

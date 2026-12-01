@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 // Regression: bidirectional bind on focusedNode used to route the value through
 // the parent's $state proxy, deep-cloning the node into a separate reactive

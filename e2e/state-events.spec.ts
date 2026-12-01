@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Expand family (web-treeview parity) on /test/state-events: bind:expandedPaths,

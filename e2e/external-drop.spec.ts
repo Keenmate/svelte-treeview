@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * isExternalDropEnabled (/test/external-drop; web-treeview has the same spec): native drops from

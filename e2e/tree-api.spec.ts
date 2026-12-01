@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * <Tree> instance exports added for web-treeview parity on /test/tree-api: getNodeRef,

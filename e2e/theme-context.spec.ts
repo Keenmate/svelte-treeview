@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * Theme context (vendored Keenmate core, SPEC §12.10) on /test/theme-context:

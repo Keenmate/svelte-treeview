@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Regressions from the 2026-11-19 review (docs/REVIEW-2026-11-19.md — R… / B… ids) on

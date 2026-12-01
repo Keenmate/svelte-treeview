@@ -1,9 +1,21 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetAdoptedStyles, adoptStyles, createStyleElement } from './adopt-styles.js';
 
-// jsdom has no constructable-stylesheet support, so these exercise the <style>
-// fallback path (the observable behavior is identical either way).
+// jsdom 31 constructs + adopts sheets, so the `<style>` fallback (the observable behaviour is
+// identical either way) is forced: a `CSSStyleSheet` that can't `replaceSync` fails the
+// once-per-window probe, as in a browser without constructable stylesheets. (= core's test since
+// rc28; this copy keeps its own __resetAdoptedStyles until the vendored files are re-synced.)
+function withoutConstructableSheets(): void {
+  vi.stubGlobal(
+    'CSSStyleSheet',
+    class {
+      replaceSync(): void {
+        throw new TypeError('constructable stylesheets unsupported');
+      }
+    }
+  );
+}
 
 function shadow(): ShadowRoot {
   const host = document.createElement('div');
@@ -14,6 +26,12 @@ function shadow(): ShadowRoot {
 afterEach(() => document.body.replaceChildren());
 
 describe('adoptStyles', () => {
+  beforeEach(withoutConstructableSheets);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __resetAdoptedStyles();
+  });
+
   it('injects the CSS into the root', () => {
     const root = shadow();
     adoptStyles(root, '.a { color: red }');
@@ -60,6 +78,7 @@ describe('adoptStyles — re-adoption and the constructable path', () => {
   });
 
   it('fallback: a <style> removed by a re-render is added again', () => {
+    withoutConstructableSheets();
     const root = shadow();
     adoptStyles(root, '.a {}');
     root.replaceChildren(); // the component re-rendered its shadow root

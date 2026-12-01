@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Regression coverage for the BRAND themes in the /examples/theming TH01 "Dark Mode

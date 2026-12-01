@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Coverage for the onNodeDoubleClick event (added v5.0.0-rc13) at /test/double-click.

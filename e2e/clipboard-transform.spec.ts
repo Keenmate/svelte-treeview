@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * E2E for the rc12+ clipboard data-flow on /test/clipboard-transform:

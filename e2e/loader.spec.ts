@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // isLoading overlay = the suite's shared loader: default .stv__loader (--stv-loader-* →
 // --base-loader-*), the page-wide window.components.renderLoadingCallback, and the

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('virtual mode: rows are uniform height (no flatGap margin desync)', async ({ page }) => {
 	await page.addInitScript(() =>

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * isDisabled / isReadonly on /test/disabled-readonly — the same scenarios as web-treeview's

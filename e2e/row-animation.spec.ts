@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * Row animation (docs/PLAN-row-animation.md) on /test/row-animation: on by default — part of

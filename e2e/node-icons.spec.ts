@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Per-node icons (iconMember/getIconCallback + iconColorMember + the `icon` snippet), drawn by

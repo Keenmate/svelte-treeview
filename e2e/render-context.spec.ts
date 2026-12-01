@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * NodeRenderContext passed as the last arg to the render snippets (icon/tooltip/

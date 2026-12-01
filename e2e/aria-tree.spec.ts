@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator } from './fixtures';
 
 /**
  * ARIA tree semantics (WAI-ARIA tree pattern, REVIEW B22) + screen-reader announcements — the

@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Smoke coverage for the Windows File Explorer demo at /examples/custom-layout

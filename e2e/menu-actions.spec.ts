@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * Context-menu model (web-treeview parity) on /test/menu-actions: built-in action names with

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * beforeScrollCallback + scrollToPath's shouldRevealContainer (REVIEW §4 scroll-container; = web-treeview's

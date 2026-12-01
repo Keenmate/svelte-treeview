@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * shouldHighlightOnPageDrag (= web-treeview's highlight-on-page-drag, e2e/highlight-on-page-drag.spec.ts)

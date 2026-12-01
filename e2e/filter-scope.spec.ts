@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /**
  * EXPERIMENTAL filterScope on /test/filter-scope — which DESCENDANTS of a filter match
