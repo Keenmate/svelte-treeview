@@ -45,8 +45,7 @@ Hard rules — no new paths:
    `src/dom/animate-out.ts` into `src/lib/vendor/core/dom/` + its test, and lists it in
    `scripts/core-sync.json`).
 
-## Step 0 — done (web-components-core d88d8f9, prod, not pushed yet; tarball
-`../_core-tarballs/keenmate-web-components-core-1.0.0-rc24-pre.4.tgz`)
+## Step 0 — done (web-components-core d88d8f9, released in core rc24)
 
 `src/dom/animate-out.ts`, exported from core's main index (docs: core `usage.md` → "Animating something
 out (animateOut)", SPEC §12.16, `src/dom/CLAUDE.md`):
@@ -194,7 +193,7 @@ Both trees, same shape:
 
 ## Phase 2 — as built (2026-11-16)
 
-Both trees, same shape (svelte `TreeController`, web `TreeEngine`):
+Both trees, same shape (svelte `TreeController`, web `TreeViewState`):
 
 - `collapseNodes()` and `collapseAll()` go through `_animateCollapse(targets, apply)` and **return a
   Promise** that settles once the collapse applied. Targets = the expanded nodes that close
@@ -262,8 +261,7 @@ Both trees, same shape (svelte `TreeController`, web `TreeEngine`):
   set in `_expandWithEvents`, `_expandFromToggle`, `expandAll` / `collapseAll`, `collapseNodes`
   (tree-engine.ts ~1111-1291); `getSnapshot()` (~4466) carries it. Today the snapshot has no delta or
   cause — this is the one new field.
-- **Core:** bump to core rc24 (tarball `_core-tarballs/keenmate-web-components-core-1.0.0-rc24-pre.4.tgz`
-  until it's published) and import `animateOut` / `readAnimationMs`.
+- **Core:** core rc24+ — import `animateOut` / `readAnimationMs`.
 - **Renderer:** apply `--opening` / `--closing` only from `_onStateChange` (not from
   `_performScrollUpdate`, the scroll-window path ~1000-1038) and only for paths in the field; stamp
   rows with the generation (`data-motion-gen`) so a reused row doesn't replay.
