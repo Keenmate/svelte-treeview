@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_ICON_NAMES, publishIconHook, renderIcon, type RenderIconCallback } from './render-icon.js';
 

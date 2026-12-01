@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPerfLogger } from './perf-logger.js';
 import { createLoggers } from './create-loggers.js';

@@ -7,6 +7,13 @@ import { test as base } from '@keenmate/web-components-devkit/playwright';
 
 export * from '@keenmate/web-components-devkit/playwright';
 
-export const test = base.extend<{}>({});
+export const test = base.extend<{}>({
+	// WebKit only: a browser notice, not an exception, when a resize observed by a ResizeObserver
+	// lands in the same frame (= web-treeview's fixtures). Chromium / Firefox keep reporting it, so
+	// a real ResizeObserver feedback loop in the tree still fails the suite there.
+	ignoredPageErrors: async ({ browserName }, use) => {
+		await use(browserName === 'webkit' ? [/^ResizeObserver loop/] : []);
+	}
+});
 
 export * from './helpers';

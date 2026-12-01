@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { resolveLabel, createTreeLabels, DEFAULT_LABELS } from './labels.js';
 import { observePageLocale } from '../vendor/core/locale/page-locale.js';

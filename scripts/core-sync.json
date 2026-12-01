@@ -254,7 +254,7 @@
 			"name": "vendored tests",
 			"description": "Core's unit tests for the vendored modules.",
 			"mode": "adapted",
-			"note": "`// @vitest-environment jsdom` docblock (this repo's vitest default is node); theme.test.ts also drops the BlissElement cases. motion.test.ts is NOT vendored (needs BlissElement) — e2e/motion-level.spec.ts covers motion. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) (theme.test / render-icon.test keep their trimmed local copies — they test unchanged behaviour without BlissElement).",
+			"note": "Run under jsdom like core's own suite (vitest.config.ts project `jsdom`; the repo default is happy-dom) — no docblock since 2026-12-01; theme.test.ts also drops the BlissElement cases. motion.test.ts is NOT vendored (needs BlissElement) — e2e/motion-level.spec.ts covers motion. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) (theme.test / render-icon.test keep their trimmed local copies — they test unchanged behaviour without BlissElement).",
 			"baseline": "c2f5f83",
 			"files": [
 				[

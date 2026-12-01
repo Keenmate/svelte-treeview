@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // Vendored from @keenmate/web-components-core c2f5f83 — src/actions/resolve.test.ts (tracked in scripts/core-sync.json).
 // Adapted: console.error / console.warn spies → the tree's uiLogger (see README.md).
 import { describe, expect, it, vi } from 'vitest';

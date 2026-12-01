@@ -10,7 +10,7 @@ import { chromium, FullConfig } from '@playwright/test';
  * setup, so the actual tests see warm caches.
  */
 export default async function globalSetup(config: FullConfig) {
-	const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:17777';
+	const baseURL = config.projects[0]?.use?.baseURL ?? 'http://127.0.0.1:17777';
 
 	const routes = [
 		'/test/basic',

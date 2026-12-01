@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLogger, getLogPersistKeyPrefix, LOG_LEVELS, setLogPersistKeyPrefix } from './log-core.js';
 import { getCoreLogging } from './element-logger.js';

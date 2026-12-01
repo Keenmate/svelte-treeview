@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLogger, isLogLevel, LOG_LEVELS, parseLogLevel } from './log-core.js';
 import { DEFAULT_LOG_CATEGORIES, createLoggers, type LogLevelDesc } from './create-loggers.js';

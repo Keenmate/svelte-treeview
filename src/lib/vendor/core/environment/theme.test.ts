@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // Vendored from core minus the trailing BlissElement-integration block (no BlissElement here;
 // svelte-treeview's own wiring is covered by e2e/theme-context.spec.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

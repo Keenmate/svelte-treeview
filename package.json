@@ -2,7 +2,7 @@
   "name": "@keenmate/svelte-treeview",
   "version": "5.0.0-rc18",
   "scripts": {
-    "dev": "vite dev --port 17777",
+    "dev": "vite dev --port 17777 --host 127.0.0.1",
     "build": "vite build && npm run prepack",
     "check:contract": "base-contract-check src/lib",
     "check:core-sync": "node scripts/check-core-sync.mjs",
@@ -16,11 +16,12 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
-    "test:run": "vitest run",
-    "test:e2e": "playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:all": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:install": "playwright install chromium",
+    "test:e2e:install": "playwright install chromium firefox webkit",
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint ."
   },
@@ -120,6 +121,7 @@
     "title": "Svelte TreeView",
     "tagline": "Hierarchical tree component for Svelte 5 with path-based data structure",
     "tag": "svelte-treeview",
+    "ports": { "dev": 17777 },
     "prefix": "stv",
     "theme": {
       "accentColor": "#667eea",

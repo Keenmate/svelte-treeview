@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { animateOut, EXIT_HEIGHT_VAR, readAnimationMs } from './animate-out.js';
 

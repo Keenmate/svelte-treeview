@@ -36,7 +36,7 @@ build-showcase: ## Build showcase site only
 	npm run build:showcase
 
 test: ## Run tests once
-	npm run test:run
+	npm run test:unit
 
 test-watch: ## Run tests in watch mode
 	npm run test

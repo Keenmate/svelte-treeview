@@ -51,8 +51,8 @@ copy SHARES the logging switch, theme detection, breakpoints and motion level wi
 component on the same page (that's the point — one `window.components.logging.enableLogging()`,
 one `setThemeMode()`, one `configureBreakpoints()`).
 
-Tests: core's `*.test.ts` for these modules, with a `// @vitest-environment jsdom` docblock
-(this repo's default is `node`). `theme.test.ts` drops core's trailing `BlissElement` block and
+Tests: core's `*.test.ts` for these modules, run under jsdom like core's own suite (the `jsdom`
+project in vitest.config.ts; this repo's default is happy-dom). `theme.test.ts` drops core's trailing `BlissElement` block and
 `motion.test.ts` isn't copied (both need BlissElement) — the Svelte wiring is covered by e2e
 (`theme-context`, `motion-level`, `responsive` specs).
 
