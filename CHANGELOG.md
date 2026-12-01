@@ -184,7 +184,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed — `removeNode(path)`, `removeBranch(path, { shouldKeepParent })`; the toggle's `--expanded` modifier (2026-11-24)
 
-- `removeNode(path)` — its second parameter `includeDescendants` is gone: it never did anything (the node always left with its whole subtree). `removeBranch(path, options?)` takes `RemoveBranchOptions` `{ shouldKeepParent? }` instead of a bare boolean `keepParent` (no positional booleans — REVIEW-2026-11-19 §2b); a boolean still works and logs a deprecation warning, so a JS caller passing `true` keeps the node instead of losing it. Same in web-treeview.
+- `removeNode(path)` — its second parameter `includeDescendants` is gone: it never did anything (the node always left with its whole subtree). `removeBranch(path, options?)` takes `RemoveBranchOptions` `{ shouldKeepParent? }` instead of a bare boolean `keepParent` (no positional booleans — REVIEW-2026-11-19 §2b). A boolean is not accepted (no deprecated aliases in a major): `removeBranch(path, true)` → `removeBranch(path, { shouldKeepParent: true })`. Same in web-treeview.
 - The expanded toggle glyph carries `stv__toggle-icon--expanded` (BEM modifier, as web-treeview's `wtv__toggle-icon--expanded`) instead of a bare `.expanded` class — update a stylesheet that targeted `.stv__toggle-icon.expanded`.
 
 ### Internal — handler names (2026-11-24)
