@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Custom-renderer pointer drag on /test/custom-drag: a TreeProvider list attached with
@@ -7,7 +7,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * before / after. Replaces the removed HTML5 API (startDrag / dropAt …).
  */
 
-const PAGE = '/test/custom-drag';
+const PAGE = 'custom-drag';
 
 async function pointerDragTo(page: Page, src: Locator, dst: Locator, opts?: { hold?: boolean }) {
 	const from = await src.boundingBox();
@@ -23,7 +23,7 @@ async function pointerDragTo(page: Page, src: Locator, dst: Locator, opts?: { ho
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.getByTestId('chip-Charlie')).toBeVisible();
 });
 

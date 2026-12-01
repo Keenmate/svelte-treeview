@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 // isLoading overlay = the suite's shared loader: default .stv__loader (--stv-loader-* →
 // --base-loader-*), the page-wide window.components.renderLoadingCallback, and the
@@ -8,7 +8,7 @@ const overlay = (page: Page, id: string) => page.locator(`#${id} .stv__loading-o
 
 test.describe('loader', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/loader');
+		await loadFixture(page, 'loader');
 		await page.waitForFunction(() => !!(window as any).loaderReady);
 	});
 

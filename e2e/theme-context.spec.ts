@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Theme context (vendored Keenmate core, SPEC §12.10) on /test/theme-context:
@@ -15,7 +15,7 @@ const tree = (page: Page, scenario: string): Locator =>
 const scheme = (loc: Locator) => loc.evaluate((el) => getComputedStyle(el).colorScheme);
 
 async function gotoWithPageTheme(page: Page, theme: 'light' | 'dark' | null) {
-	await page.goto('/test/theme-context');
+	await loadFixture(page, 'theme-context');
 	await page.evaluate((t) => {
 		if (t) document.documentElement.dataset.theme = t;
 		else delete document.documentElement.dataset.theme;

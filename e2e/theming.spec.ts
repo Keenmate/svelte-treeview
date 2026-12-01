@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for /test/theming. Each card uses the same Debug brand theme;
@@ -14,7 +14,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * dark variant didn't actually win — the regression we want to catch.
  */
 
-const PAGE = '/test/theming';
+const PAGE = 'theming';
 
 // Debug theme color literals — keep in sync with /test/theming/+page.svelte.
 const LIGHT = {
@@ -48,7 +48,7 @@ async function color(loc: Locator): Promise<string> {
 
 test.describe('Theming — Debug brand theme across all dark-mode signals', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
+		await loadFixture(page, PAGE);
 		// Wait for any first-render effects to settle.
 		await page.locator('h1').first().waitFor();
 	});
@@ -112,7 +112,7 @@ test.describe('Theming — Debug brand theme across all dark-mode signals', () =
 	test('8. OS prefers-color-scheme=dark flips light-dark()-aware values to GREEN', async ({ browser }) => {
 		const context = await browser.newContext({ colorScheme: 'dark' });
 		const page = await context.newPage();
-		await page.goto(PAGE);
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 		const tree = ltreeContainer(scenarioCard(page, 'baseline-light'));
 		expect(await backgroundColor(tree)).toBe(DARK.bg);

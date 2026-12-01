@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Labels (vendored Keenmate core /locale, SPEC §12.24) on /test/page-labels. Keys are flat
@@ -20,7 +20,7 @@ const ready = (page: Page) =>
 	page.waitForFunction(() => !!(window as unknown as { components?: Record<string, unknown> }).components?.['svelte-treeview']);
 
 test.beforeEach(async ({ page }) => {
-	await page.goto('/test/page-labels');
+	await loadFixture(page, 'page-labels');
 	await ready(page);
 	await expect(emptyText(page, 'empty')).toHaveText('No data');
 });
@@ -109,7 +109,7 @@ test('a locale assigned before the tree loads is adopted', async ({ page }) => {
 			locale: { labels: { 'svelte-treeview.messages.noData': 'Early' } }
 		};
 	});
-	await page.goto('/test/page-labels');
+	await loadFixture(page, 'page-labels');
 	await expect(emptyText(page, 'empty')).toHaveText('Early');
 });
 

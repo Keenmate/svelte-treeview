@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * Row animation (docs/PLAN-row-animation.md) on /test/row-animation: on by default — part of
@@ -19,7 +19,7 @@ const toggle = (page: Page, name: string, path: string) =>
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
-	await page.goto('/test/row-animation');
+	await loadFixture(page, 'row-animation');
 	await expect(row(page, 'on', '3.1')).toBeVisible();
 });
 

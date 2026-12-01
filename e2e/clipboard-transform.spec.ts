@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * E2E for the rc12+ clipboard data-flow on /test/clipboard-transform:
@@ -9,7 +9,7 @@ import { test, expect, type Page } from './fixtures';
  *   - Delete with a "node has subnodes" guard + warning
  */
 
-const PAGE = '/test/clipboard-transform';
+const PAGE = 'clipboard-transform';
 
 function tree(page: Page) {
 	return page.locator('.stv__container').first();
@@ -27,8 +27,7 @@ async function clickNode(page: Page, name: string) {
 
 test.describe('Clipboard transform (rc12 data-flow)', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 	});
 

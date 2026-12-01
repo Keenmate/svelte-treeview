@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, expectUnchanged } from './fixtures';
 
 /**
  * Coverage for the node tooltip API (isNodeTooltipsShown + getNodeTooltipCallback
@@ -11,8 +11,7 @@ const row = (page: Page, testid: string, path: string) =>
 
 test.describe('node tooltip', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/tooltip');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'tooltip');
 		await expect(row(page, 'tree-callback', '1')).toBeVisible();
 	});
 
@@ -93,8 +92,7 @@ test.describe('node tooltip', () => {
 // shared with web-treeview / web-multiselect (shadow DOM, no page reset). /test pages load
 // Bootstrap's `* { box-sizing: border-box }`, so this guards the explicit content-box.
 test('width vars size the content box, even under a border-box page reset', async ({ page }) => {
-	await page.goto('/test/tooltip');
-	await page.waitForLoadState('networkidle');
+	await loadFixture(page, 'tooltip');
 	await page.getByTestId('tree-callback').locator('.stv__container').evaluate((el) => {
 		el.style.setProperty('--stv-tooltip-width', '300px');
 		el.style.setProperty('--stv-tooltip-max-width', 'none');

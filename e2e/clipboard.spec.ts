@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
 
 /**
  * E2E coverage for keyboard clipboard (Ctrl/Cmd + C / X / V) + multi-select on the
@@ -9,7 +9,7 @@ import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fi
  * copy silently failed). With $state.snapshot the copy succeeds and paste adds nodes.
  */
 
-const PAGE = '/test/clipboard';
+const PAGE = 'clipboard';
 
 /** What the page's recorder for a clipboard event received, call by call (copy / cut: the path count; paste: { success, count, error }). */
 async function calls(page: Page, name: 'onNodeCopy' | 'onNodeCut' | 'onNodePaste'): Promise<any[]> {
@@ -35,8 +35,7 @@ async function clickNode(page: Page, name: string) {
 
 test.describe('Clipboard — Ctrl/Cmd + C / X / V', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 	});
 

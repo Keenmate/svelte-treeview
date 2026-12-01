@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, getRecordedCalls } from './fixtures';
 
 /**
  * isExternalDropEnabled (/test/external-drop; web-treeview has the same spec): native drops from
@@ -6,7 +6,7 @@ import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtu
  * dispatches dragover / drop at a point of a row — what a drag from the desktop or another page does.
  */
 
-const PAGE = '/test/external-drop';
+const PAGE = 'external-drop';
 
 const tree = (page: Page) => page.getByTestId('tree').locator('.stv__container').first();
 const row = (page: Page, path: string) =>
@@ -41,7 +41,7 @@ async function nativeDrag(target: Locator, fx: number, fy: number, payload: Payl
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(row(page, '1.1')).toBeVisible();
 });
 

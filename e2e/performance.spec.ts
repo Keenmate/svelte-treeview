@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, expectUnchanged, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for /test/performance (minimal fixture page; /examples/performance
@@ -30,7 +30,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
 // ceiling clips that under parallel-worker dev-server load.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
-const PAGE = '/test/performance';
+const PAGE = 'performance';
 const STORAGE_KEY = 'svelte-treeview-perf-config';
 const TARGET_NODE_COUNT = 300;
 
@@ -144,11 +144,8 @@ async function gotoPerformance(page: Page) {
 			/* localStorage can be blocked in some contexts. */
 		}
 	}, STORAGE_KEY);
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('h1', { hasText: 'Performance Test' })).toBeVisible();
-	// The h1 is server-rendered: wait for hydration, else the first Generate click is
-	// lost and generate() burns its 25 s attempt timeout before re-clicking.
-	await page.waitForLoadState('networkidle');
 }
 
 // ── Initial state ──────────────────────────────────────────────────────────
@@ -249,7 +246,64 @@ test.describe('Render modes', () => {
 		await expect.poll(() => visibleNodeCount(page), { timeout: ACTION_TIMEOUT }).toBeLessThan(fullCount);
 		await expect.poll(() => visibleNodeCount(page), { timeout: ACTION_TIMEOUT }).toBeGreaterThan(0);
 	});
+
+	// "Can't reach the bottom / the list jumps": the virtual window sizes its spacer from one row
+	// pitch, so every row must have the same pitch — a per-row margin (the old flatGap) is invisible
+	// to getBoundingClientRect and made the spacer too short.
+	test('virtual mode: rows have a uniform pitch and the last row is reachable', async ({ page }) => {
+		await gotoPerformance(page);
+		await generate(page);
+		await dataCard(page).getByRole('button', { name: 'Expand All' }).click();
+		await modeCard(page).getByText('Virtual Scroll', { exact: true }).click();
+		const scroller = treeContainer(page).locator('.stv__virtual-scroll').first();
+		await expect(scroller.locator('.stv__node').nth(2)).toBeVisible({ timeout: ACTION_TIMEOUT });
+
+		const { margins, pitches } = await rowGeometry(scroller.locator('.stv__node'));
+		expect(margins).toEqual(['0px']);
+		expect(Math.max(...pitches) - Math.min(...pitches)).toBeLessThanOrEqual(1); // sub-pixel rounding
+
+		// Expand All may still be growing the list (the spacer): scroll once its height is final
+		await expectUnchanged(() => scroller.evaluate((el) => el.scrollHeight));
+		await scroller.evaluate((el) => {
+			el.scrollTop = el.scrollHeight;
+		});
+		// the window re-renders for the new scrollTop: wait until the last row stops moving
+		const lastPath = () => scroller.locator('.stv__node').last().getAttribute('data-tree-path');
+		await expect.poll(lastPath).not.toBe(null);
+		await expectUnchanged(lastPath);
+		const overshoot = await scroller.evaluate((el) => {
+			const last = [...el.querySelectorAll('.stv__node')].at(-1)!;
+			return Math.round(last.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+		});
+		expect(overshoot).toBeLessThanOrEqual(1); // the last row fully visible
+	});
+
+	test('flat mode: rows have the same uniform pitch as virtual (no first-child gap)', async ({ page }) => {
+		await gotoPerformance(page);
+		await generate(page);
+		await dataCard(page).getByRole('button', { name: 'Expand All' }).click();
+		const rows = treeContainer(page).locator('.stv__tree--flat > .stv__node');
+		await expect.poll(() => rows.count(), { timeout: ACTION_TIMEOUT }).toBeGreaterThan(20);
+
+		const { margins, pitches } = await rowGeometry(rows);
+		expect(margins).toEqual(['0px']);
+		expect(Math.max(...pitches) - Math.min(...pitches)).toBeLessThanOrEqual(1);
+	});
 });
+
+/** The distinct margin-tops of the rows and the distinct distances between neighbouring rows. */
+async function rowGeometry(rows: Locator): Promise<{ margins: string[]; pitches: number[] }> {
+	return rows.evaluateAll((elements) => {
+		const pitches: number[] = [];
+		for (let i = 1; i < elements.length; i++) {
+			pitches.push((elements[i] as HTMLElement).offsetTop - (elements[i - 1] as HTMLElement).offsetTop);
+		}
+		return {
+			margins: [...new Set(elements.map((el) => getComputedStyle(el).marginTop))],
+			pitches: [...new Set(pitches)]
+		};
+	});
+}
 
 // ── Expand / Collapse buttons ──────────────────────────────────────────────
 

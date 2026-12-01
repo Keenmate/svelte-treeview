@@ -1,4 +1,4 @@
-import { test, expect, type Page, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * Coverage for the onNodeDoubleClick event (added v5.0.0-rc13) at /test/double-click.
@@ -26,8 +26,7 @@ const clicks = (page: Page) => calls(page, 'onNodeClick');
 
 test.describe('onNodeDoubleClick event', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/double-click');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'double-click');
 	});
 
 	test('fires in clickBehavior="select" and expands the node', async ({ page }) => {

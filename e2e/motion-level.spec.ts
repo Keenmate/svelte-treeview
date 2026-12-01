@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Motion level (vendored Keenmate core, SPEC §12.16) on /test/motion: the `motion` prop
@@ -16,7 +16,7 @@ const speed = (loc: Locator) =>
 
 test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
-	await page.goto('/test/motion');
+	await loadFixture(page, 'motion');
 	await expect(tree(page, 'default')).toBeVisible();
 });
 

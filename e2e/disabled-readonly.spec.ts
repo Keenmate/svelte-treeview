@@ -1,4 +1,4 @@
-import { test, expect, type Page, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * isDisabled / isReadonly on /test/disabled-readonly — the same scenarios as web-treeview's
@@ -15,7 +15,7 @@ import { test, expect, type Page, getRecordedCalls } from './fixtures';
  */
 
 async function load(page: Page, state = '') {
-	await page.goto('/test/disabled-readonly' + (state ? `?state=${state}` : ''));
+	await loadFixture(page, 'disabled-readonly' + (state ? `?state=${state}` : ''));
 	await expect(row(page, '3')).toBeVisible();
 }
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Coverage for the data-driven per-node class hooks getNodeClassCallback / getNodeContentClassCallback
@@ -10,8 +10,7 @@ const node = (page: Page, path: string) => page.locator(`[data-tree-path="${path
 
 test.describe('getNodeClassCallback / getNodeContentClassCallback', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/node-class');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'node-class');
 		await expect(node(page, '1')).toBeVisible();
 	});
 

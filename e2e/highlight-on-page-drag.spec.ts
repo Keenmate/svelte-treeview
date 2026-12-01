@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * shouldHighlightOnPageDrag (= web-treeview's highlight-on-page-drag, e2e/highlight-on-page-drag.spec.ts)
@@ -7,7 +7,7 @@ import { test, expect, type Page } from './fixtures';
  * its drop zone at once. The pointer drag publishes its drag set; the release clears it.
  */
 
-const PAGE = '/test/highlight-on-page-drag';
+const PAGE = 'highlight-on-page-drag';
 
 type Pt = { x: number; y: number };
 
@@ -33,7 +33,7 @@ const state = (page: Page, testId: string) =>
 	});
 
 async function startDrag(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.getByTestId('source').locator('.stv__node[data-tree-path="2"]')).toBeVisible();
 	const leaf = await center(page, 'source', '.stv__node[data-tree-path="2"] .stv__node-content');
 	await page.mouse.move(leaf.x, leaf.y);
@@ -44,7 +44,7 @@ async function startDrag(page: Page) {
 }
 
 test('a node drag anywhere makes the opted-in empty tree drop-active: class + data-drop-active + isDropActive + its drop zone', async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.getByTestId('source').locator('.stv__node').first()).toBeVisible();
 	expect(await state(page, 'armed')).toMatchObject({ armed: false, dataArmed: false, isDropActive: false, zone: false });
 	await startDrag(page);

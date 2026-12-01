@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * EXPERIMENTAL filterScope on /test/filter-scope — which DESCENDANTS of a filter match
@@ -18,8 +18,7 @@ import { test, expect, type Page } from './fixtures';
 const visibleRows = (page: Page) => page.locator('.stv__container .stv__node');
 
 async function filterTo(page: Page, scope: string, term: string, extra = '') {
-	await page.goto(`/test/filter-scope?scope=${scope}&x=2${extra}`);
-	await page.waitForLoadState('networkidle');
+	await loadFixture(page, `filter-scope?scope=${scope}&x=2${extra}`);
 	await page.getByTestId('term').fill(term);
 }
 

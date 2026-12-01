@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * ARIA tree semantics (WAI-ARIA tree pattern, REVIEW B22) + screen-reader announcements — the
@@ -12,7 +12,7 @@ import { test, expect, type Page, type Locator, expectUnchanged } from './fixtur
  * Fixture: /test/aria-tree (see its header for the trees).
  */
 
-const PAGE = '/test/aria-tree';
+const PAGE = 'aria-tree';
 
 const container = (page: Page, id: string) => page.locator(`#${id} .stv__container`);
 const nodeByPath = (scope: Locator, path: string) => scope.locator(`.stv__node[data-tree-path="${path}"]`).first();
@@ -46,7 +46,7 @@ async function dragInto(page: Page, src: Locator, dst: Locator): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(nodeByPath(page.locator('#tree'), '1')).toBeVisible();
 });
 

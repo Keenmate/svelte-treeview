@@ -1,4 +1,4 @@
-import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, type Page, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E that asserts the EXACT context object each clipboard callback receives on
@@ -11,7 +11,7 @@ import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fi
  *   - same-tree source refs are LIVE; cross-tree source refs are null/[].
  */
 
-const PAGE = '/test/clipboard-context';
+const PAGE = 'clipboard-context';
 
 function treeA(page: Page) {
 	return page.getByTestId('tree-a').locator('.stv__container').first();
@@ -45,8 +45,7 @@ const sorted = (a: string[]) => [...a].sort();
 
 test.describe('Clipboard callback contexts', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 		await clearRecordings(page);
 	});

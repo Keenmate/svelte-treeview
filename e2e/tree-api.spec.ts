@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * <Tree> instance exports added for web-treeview parity on /test/tree-api: getNodeRef,
@@ -7,7 +7,7 @@ import { test, expect, type Page } from './fixtures';
  * `controller` on every callback ctx (non-enumerable, like web's component context).
  */
 
-const PAGE = '/test/tree-api';
+const PAGE = 'tree-api';
 
 async function run(page: Page, id: string): Promise<unknown> {
 	await page.getByTestId(id).click();
@@ -18,7 +18,7 @@ async function ctxLog(page: Page): Promise<string[]> {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node[data-tree-path="1.1"]')).toBeVisible();
 });
 

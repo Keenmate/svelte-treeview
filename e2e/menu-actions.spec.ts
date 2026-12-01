@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, expectUnchanged, getRecordedCalls } from './fixtures';
 
 /**
  * Context-menu model (web-treeview parity) on /test/menu-actions: built-in action names with
@@ -6,7 +6,7 @@ import { test, expect, type Page, expectUnchanged, getRecordedCalls } from './fi
  * `onAction`, and the built-in targets (the selection when the clicked node is in it).
  */
 
-const PAGE = '/test/menu-actions';
+const PAGE = 'menu-actions';
 
 /** Every recorded call's lines, in the order they happened. */
 async function log(page: Page): Promise<string[]> {
@@ -27,7 +27,7 @@ async function openMenu(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(row(page, 'A')).toBeVisible();
 });
 

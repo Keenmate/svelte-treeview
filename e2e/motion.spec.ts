@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Motion is CSS only: the --stv-transition-* speeds chain to the contract's
@@ -18,7 +18,7 @@ const toggleDuration = (page: Page) =>
 	page.locator(HOST).evaluate((el) => getComputedStyle(el.querySelector('.stv__toggle-icon')!).transitionDuration);
 
 test.beforeEach(async ({ page }) => {
-	await page.goto('/test/contract-parity');
+	await loadFixture(page, 'contract-parity');
 	await page.waitForSelector(`${HOST} .stv__toggle-icon`);
 });
 

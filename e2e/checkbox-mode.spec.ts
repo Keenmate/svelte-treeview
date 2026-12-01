@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Regression for switching checkboxMode at runtime on /test/checkbox-mode.
@@ -10,7 +10,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * fully CHECKED. This spec asserts the parent leaves [-] and lands checked.
  */
 
-const PAGE = '/test/checkbox-mode';
+const PAGE = 'checkbox-mode';
 
 function tree(page: Page) {
 	return page.locator('.stv__container').first();
@@ -31,8 +31,7 @@ function isIndeterminate(input: Locator): Promise<boolean> {
 
 test.describe('Checkbox mode switch', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 		await expect(page.getByTestId('mode')).toHaveText('cascade');
 	});
@@ -81,8 +80,7 @@ test.describe('Checkbox mode switch', () => {
 test('a tree that STARTS independent shows the [-] dash after a runtime switch to cascade', async ({
 	page
 }) => {
-	await page.goto(`${PAGE}?mode=independent`);
-	await page.waitForLoadState('networkidle');
+	await loadFixture(page, `${PAGE}?mode=independent`);
 	await expect(page.getByTestId('mode')).toHaveText('independent');
 
 	await checkboxLabel(page, '1.1').click();

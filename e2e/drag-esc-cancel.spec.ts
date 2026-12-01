@@ -1,4 +1,4 @@
-import { test, expect, getRecordedCalls } from './fixtures';
+import { test, expect, getRecordedCalls, loadFixture } from './fixtures';
 
 /**
  * Regression: Escape during a drag restores the pre-drag selection.
@@ -9,7 +9,7 @@ import { test, expect, getRecordedCalls } from './fixtures';
  * dispatched before rc18 no longer reach the tree).
  */
 test('Escape during a drag restores the pre-drag selection and moves nothing', async ({ page }) => {
-	await page.goto('/test/drag-drop');
+	await loadFixture(page, 'drag-drop');
 	const section = page.getByTestId('section-single');
 	const row = (path: string) => section.locator(`.stv__node[data-tree-path="${path}"] .stv__node-content`).first();
 	await expect(row('1.1')).toBeVisible();

@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, type Page, expectUnchanged, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * Expand family (web-treeview parity) on /test/state-events: bind:expandedPaths,
@@ -6,7 +6,7 @@ import { test, expect, type Page, expectUnchanged, getRecordedCalls, clearRecord
  * async lazy load with the loading state), isSilent.
  */
 
-const PAGE = '/test/state-events';
+const PAGE = 'state-events';
 
 /** The expand-side calls' lines (before / expand / collapse / changed), in order. */
 const EXPAND_CALLS = ['beforeExpandCallback', 'onNodeExpand', 'onNodeCollapse', 'onExpandedChange'];
@@ -24,7 +24,7 @@ function toggle(page: Page, path: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node[data-tree-path="1"]')).toBeVisible();
 	await clearRecordings(page);
 });

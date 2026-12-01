@@ -1,16 +1,16 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * REVIEW-2026-11-19 "plausible, not proven" list — the component-level ones (the ltree-level ones
  * are src/lib/ltree/plausible-bugs.test.ts). Fixture: /test/plausible.
  */
 
-const PAGE = '/test/plausible';
+const PAGE = 'plausible';
 const row = (page: Page, tree: string, path: string) =>
 	page.locator(`#${tree} .stv__node[data-tree-path="${path}"]`).first();
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(row(page, 'preset', '1.1')).toBeVisible();
 });
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, type Page, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E coverage for the silent: true option on selectNode / selectNodes /
@@ -17,10 +17,10 @@ import { test, expect, type Page, getRecordedCalls, clearRecordings } from './fi
  * form (or loop).
  */
 
-const PAGE = '/test/silent-highlight';
+const PAGE = 'silent-highlight';
 
 async function goto(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

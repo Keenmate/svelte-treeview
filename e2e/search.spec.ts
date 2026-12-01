@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * E2E coverage for /test/search (minimal fixture page; /examples/search is
@@ -20,7 +20,7 @@ import { test, expect, type Page, type Locator, waitForFrames } from './fixtures
  *   'xxx_no_match' → 0 results
  */
 
-const PAGE = '/test/search';
+const PAGE = 'search';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -65,7 +65,7 @@ function nodeByName(page: Page, name: string): Locator {
 }
 
 async function gotoSearch(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	// Wait for the tree to render at least one node before tests probe state.
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }

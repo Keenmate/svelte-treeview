@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * Tests for the isSelectableMember + isCheckedMember props introduced in the
@@ -20,7 +20,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  *   2.1   Playlists  selectable=true  selected=false
  */
 
-const PAGE = '/test/member-props';
+const PAGE = 'member-props';
 
 function nodeByPath(page: Page, path: string): Locator {
 	return page.locator(`.stv__node[data-tree-path="${path}"]`).first();
@@ -37,7 +37,7 @@ function checkboxLabel(node: Locator): Locator {
 }
 
 async function gotoFixture(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	// Wait for the tree to render at least one node.
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for /test/highlight-focus.
@@ -22,7 +22,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * clickBehavior="select": a plain click focuses + highlights (replace).
  */
 
-const PAGE = '/test/highlight-focus';
+const PAGE = 'highlight-focus';
 
 const MARKER = 'stv__node-content--selected';
 const FOCUS_MARKER = 'stv__node-content--focused';
@@ -39,7 +39,7 @@ function nodeContent(page: Page, path: string): Locator {
 }
 
 async function goto(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

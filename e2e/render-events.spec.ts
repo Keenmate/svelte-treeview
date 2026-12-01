@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 /**
  * onRenderStart / onRenderProgress / onRenderComplete + bindable isRendering fire
@@ -12,7 +12,7 @@ const ROWS = 420;
 test('a progressive pass fires start → progress… → complete once, covering every row', async ({
 	page
 }) => {
-	await page.goto('/test/render-events');
+	await loadFixture(page, 'render-events');
 	await expect(page.getByTestId('completes')).toHaveText('1');
 	await expect(page.getByTestId('starts')).toHaveText('1');
 	await expect(page.getByTestId('processed')).toHaveText(String(ROWS));
@@ -23,7 +23,7 @@ test('a progressive pass fires start → progress… → complete once, covering
 });
 
 test('replacing the data runs a second pass', async ({ page }) => {
-	await page.goto('/test/render-events');
+	await loadFixture(page, 'render-events');
 	await expect(page.getByTestId('completes')).toHaveText('1');
 	await page.getByTestId('reload').click();
 	await expect(page.getByTestId('completes')).toHaveText('2');

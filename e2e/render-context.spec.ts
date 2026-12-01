@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * NodeRenderContext passed as the last arg to the render snippets (icon/tooltip/
@@ -10,8 +10,7 @@ const ctx = (page: Page, path: string) =>
 	page.locator(`[data-tree-path="${path}"] [data-testid="ctx"]`).first();
 
 test.beforeEach(async ({ page }) => {
-	await page.goto('/test/render-context');
-	await page.waitForLoadState('networkidle');
+	await loadFixture(page, 'render-context');
 	await expect(ctx(page, '1')).toBeVisible();
 });
 

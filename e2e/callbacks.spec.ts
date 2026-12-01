@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, getRecordedCalls } from './fixtures';
 
 /**
  * E2E coverage for the per-node drag/drop callbacks at /test/callbacks.
@@ -18,7 +18,7 @@ import { test, expect, type Page, type Locator, getRecordedCalls } from './fixtu
  * desktop e2e assertions before.
  */
 
-const PAGE = '/test/callbacks';
+const PAGE = 'callbacks';
 
 /** The page's recorded onNodeDrop calls: { dragged, target, position, operation } (names). */
 async function drops(page: Page): Promise<{ dragged: string; target: string; position: string; operation: string }[]> {
@@ -34,7 +34,7 @@ function nodeRow(node: Locator): Locator {
 }
 
 async function gotoFixture(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Coverage for the responsive container-box signal at /test/responsive
@@ -27,8 +27,7 @@ async function expectWidthNear(page: Page, attr: string, expected: number, tol =
 
 test.describe('responsive container signal', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/responsive');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'responsive');
 		await expect(page.locator('[data-tree-path="1"]')).toBeVisible();
 	});
 

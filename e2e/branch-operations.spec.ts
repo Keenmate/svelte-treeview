@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for the branch-operations test fixture at /test/branch-operations.
@@ -13,10 +13,10 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * the single refresh() per call is verified in a unit test, not here.
  */
 
-const PAGE = '/test/branch-operations';
+const PAGE = 'branch-operations';
 
 async function gotoFixture(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

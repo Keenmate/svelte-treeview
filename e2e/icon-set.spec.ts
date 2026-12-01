@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * The disclosure toggle is ONE mask-image glyph read from ONE variable set
@@ -36,8 +36,7 @@ function toggleMask(page: Page, id: string) {
 
 test.describe('iconSet', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/icon-set');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'icon-set');
 		await expect(container(page, 'tree-chevron').locator('.stv__toggle-icon--expand').first()).toBeVisible();
 	});
 

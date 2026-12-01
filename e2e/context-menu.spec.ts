@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * E2E coverage for /test/context-menu (minimal fixture page; the
@@ -27,7 +27,7 @@ import { test, expect, type Page, type Locator, waitForFrames } from './fixtures
  *   - "Read-only file" entry has isVisible=true only for readonly items
  */
 
-const PAGE = '/test/context-menu';
+const PAGE = 'context-menu';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -104,7 +104,7 @@ async function rightClick(card: Locator, path: string) {
 }
 
 async function gotoContextMenu(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

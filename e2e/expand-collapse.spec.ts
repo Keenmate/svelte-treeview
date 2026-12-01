@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * E2E coverage for the array + exclusive variants of expandNodes / collapseNodes /
@@ -20,7 +20,7 @@ import { test, expect, type Page } from './fixtures';
  * Visibility is asserted by reading data-tree-path attributes from the DOM.
  */
 
-const PAGE = '/test/expand-collapse';
+const PAGE = 'expand-collapse';
 const ALL_PATHS = [
 	'1',
 	'1.1',
@@ -42,7 +42,7 @@ const ALL_PATHS = [
 ];
 
 async function goto(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

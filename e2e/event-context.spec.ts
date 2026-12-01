@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, getRecordedCalls, clearRecordings } from './fixtures';
 
 /**
  * E2E that asserts the EXACT context object each on* EVENT receives on
@@ -12,7 +12,7 @@ import { test, expect, type Page, type Locator, getRecordedCalls, clearRecording
  *   - cross-tree `source` / `dragged` refs are the SOURCE tree's live nodes (parent + siblings there).
  */
 
-const PAGE = '/test/event-context';
+const PAGE = 'event-context';
 
 function treeA(page: Page) {
 	return page.getByTestId('tree-a').locator('.stv__container').first();
@@ -76,8 +76,7 @@ async function dragTo(
 
 test.describe('Event contexts', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 		await clearRecordings(page);
 	});

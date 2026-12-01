@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * E2E coverage for the keyboard-navigation test fixture at /test/keyboard-nav.
@@ -30,7 +30,7 @@ import { test, expect, type Page, type Locator, expectUnchanged } from './fixtur
  * resulting focusedNode.path (and, for Shift+ tests, selectedPaths).
  */
 
-const PAGE = '/test/keyboard-nav';
+const PAGE = 'keyboard-nav';
 
 function nodeByPath(scope: Locator | Page, path: string): Locator {
 	return scope.locator(`.stv__node[data-tree-path="${path}"]`).first();
@@ -41,7 +41,7 @@ function nodeContent(node: Locator): Locator {
 }
 
 async function gotoFixture(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 
@@ -508,7 +508,7 @@ test('--stv-indent-size (→ --base-tree-indent × --stv-rem): a 16px visual ste
 
 test.describe("navigationPreset 'wai-aria' — → opens then enters, ← collapses then goes up, * expands siblings", () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(`${PAGE}?preset=wai-aria`);
+		await loadFixture(page, `${PAGE}?preset=wai-aria`);
 		await expect.poll(() => visibleCount(page)).toBe(18);
 	});
 
@@ -565,7 +565,7 @@ test.describe("navigationPreset 'wai-aria' — → opens then enters, ← collap
 	});
 
 	test('dir="rtl" swaps them: ArrowLeft opens / enters, ArrowRight collapses / goes up', async ({ page }) => {
-		await page.goto(`${PAGE}?preset=wai-aria&dir=rtl`);
+		await loadFixture(page, `${PAGE}?preset=wai-aria&dir=rtl`);
 		await expect.poll(() => visibleCount(page)).toBe(18);
 		await clickToFocus(page, '1.1');
 		await page.keyboard.press('ArrowRight');
@@ -586,7 +586,7 @@ test("classic preset (default): * does nothing", async ({ page }) => {
 });
 
 test('dir="rtl" (classic): ArrowLeft expands + moves into the first child; ArrowRight goes back to the parent (= web-treeview)', async ({ page }) => {
-	await page.goto(`${PAGE}?dir=rtl`);
+	await loadFixture(page, `${PAGE}?dir=rtl`);
 	await expect.poll(() => visibleCount(page)).toBe(18);
 	await clickToFocus(page, '1');
 	await page.keyboard.press('Enter'); // collapse Root-A

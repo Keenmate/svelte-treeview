@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, waitForFrames } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, waitForFrames } from './fixtures';
 
 /**
  * Regression: search hit in a collapsed deep branch must expand ancestors AND
@@ -44,7 +44,7 @@ async function fillUntilCounter(page: Page, query: string, expected: string) {
 }
 
 test('search-result navigation expands ancestors and scrolls a collapsed-branch hit into view', async ({ page }) => {
-	await page.goto('/test/search-deep');
+	await loadFixture(page, 'search-deep');
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 
 	// Sanity: the deep target is not in the DOM before search (collapsed).
@@ -66,7 +66,7 @@ test('search-result navigation expands ancestors and scrolls a collapsed-branch 
 });
 
 test('sequential search to a different collapsed branch scrolls there too', async ({ page }) => {
-	await page.goto('/test/search-deep');
+	await loadFixture(page, 'search-deep');
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 
 	// First search: collapsed branch near the bottom.

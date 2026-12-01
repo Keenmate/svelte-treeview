@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * cascadeCheckPolicy on /test/checkbox-policy — the value policy that controls
@@ -13,7 +13,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  *   all       → 1, 1.1, 1.2, 2.1
  */
 
-const PAGE = '/test/checkbox-policy';
+const PAGE = 'checkbox-policy';
 
 function tree(page: Page) {
 	return page.locator('.stv__container').first();
@@ -35,8 +35,7 @@ async function buildScenario(page: Page) {
 
 test.describe('Cascade select policy', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await page.locator('h1').first().waitFor();
 		await expect(page.getByTestId('policy')).toHaveText('rolled-up');
 	});
@@ -202,8 +201,7 @@ test.describe('Cascade over three levels', () => {
 	}
 
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, PAGE);
 		await expect(geo(page, '1.1.1')).toBeVisible();
 	});
 

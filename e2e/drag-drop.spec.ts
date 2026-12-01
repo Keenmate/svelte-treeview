@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, waitForFrames, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, waitForFrames, getRecordedCalls } from './fixtures';
 
 /**
  * E2E coverage for the drag-and-drop test fixture at /test/drag-drop.
@@ -15,10 +15,10 @@ import { test, expect, type Page, type Locator, waitForFrames, getRecordedCalls 
  * deterministic.
  */
 
-const PAGE = '/test/drag-drop';
+const PAGE = 'drag-drop';
 
 async function gotoFixture(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

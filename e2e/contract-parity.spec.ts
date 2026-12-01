@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -18,14 +18,14 @@ import { createRequire } from 'node:module';
  */
 const require = createRequire(import.meta.url);
 const CONTRACT = readFileSync(require.resolve('@keenmate/base-css-variables/base-variables.css'), 'utf8');
-const URL = '/test/contract-parity';
+const URL = 'contract-parity';
 const HOST = '#parity .stv__container';
 const ACCENT = '#16a34a';
 
 type Vars = { host?: Record<string, string>; root?: Record<string, string> };
 
 async function render(page: Page, scheme: 'light' | 'dark', contract: boolean, vars: Vars) {
-	await page.goto(URL);
+	await loadFixture(page, URL);
 	await page.waitForSelector(HOST);
 	if (contract) await page.addStyleTag({ content: CONTRACT });
 	return page.evaluate(

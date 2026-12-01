@@ -1,14 +1,14 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * isSortingEnabled + sortNodes / sortAll + onNodesSort. Targets /test/sorting
  * (orderMember="order", isSortingEnabled starts false, input order C, A, B).
  */
 
-const PAGE = '/test/sorting';
+const PAGE = 'sorting';
 
 async function goto(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for /test/basic (minimal fixture page; /examples/basic is the
@@ -28,7 +28,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  *   '3.2'   Mobile App
  */
 
-const PAGE = '/test/basic';
+const PAGE = 'basic';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -74,7 +74,7 @@ function outputValue(card: Locator, label: string): Locator {
 }
 
 async function gotoBasic(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

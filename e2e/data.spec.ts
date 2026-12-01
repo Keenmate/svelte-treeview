@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator } from './fixtures';
 
 /**
  * E2E coverage for /test/data (minimal fixture page; /examples/data is the
@@ -18,7 +18,7 @@ import { test, expect, type Page, type Locator } from './fixtures';
  * Each tree is sorted alphabetically by name (sortByName).
  */
 
-const PAGE = '/test/data';
+const PAGE = 'data';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -66,7 +66,7 @@ function cssAttrEscape(s: string): string {
 }
 
 async function gotoData(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 

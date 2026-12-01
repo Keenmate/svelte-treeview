@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Per-node icons (iconMember/getIconCallback + iconColorMember + the `icon` snippet), drawn by
@@ -12,8 +12,7 @@ const iconAt = (page: Page, treeId: string, path: string) =>
 	page.getByTestId(treeId).locator(`[data-tree-path="${path}"] .stv__node-icon`).first();
 
 test.beforeEach(async ({ page }) => {
-	await page.goto('/test/node-icons');
-	await page.waitForLoadState('networkidle');
+	await loadFixture(page, 'node-icons');
 	await expect(page.getByTestId('tree-default').locator('[data-tree-path="1"]')).toBeVisible();
 });
 

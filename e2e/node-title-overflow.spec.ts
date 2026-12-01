@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Coverage for the nodeTitleOverflow prop (wrap | ellipsis | info) at
@@ -11,8 +11,7 @@ const label = (page: Page, path: string) => node(page, path).locator('.stv__node
 
 test.describe('nodeTitleOverflow', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto('/test/node-title-overflow');
-		await page.waitForLoadState('networkidle');
+		await loadFixture(page, 'node-title-overflow');
 		await expect(node(page, '1.1')).toBeVisible();
 	});
 

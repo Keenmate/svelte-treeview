@@ -1,4 +1,4 @@
-import { test, expect, type Page, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, expectUnchanged } from './fixtures';
 
 /**
  * beforeScrollCallback + scrollToPath's shouldRevealContainer (REVIEW §4 scroll-container; = web-treeview's
@@ -6,7 +6,7 @@ import { test, expect, type Page, expectUnchanged } from './fixtures';
  * spacer (the tree starts off-screen). `window.scrollCtx` records each ctx; `window.scrollAnswer` is returned.
  */
 
-const PAGE = '/test/before-scroll';
+const PAGE = 'before-scroll';
 
 type Recorded = {
 	source: string;
@@ -36,7 +36,7 @@ const focusedPath = (page: Page): Promise<string | null> =>
 	});
 
 async function load(page: Page) {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(nodeByPath(page, '1.60')).toHaveCount(1);
 	await page.evaluate(() => window.scrollTo(0, 0));
 }

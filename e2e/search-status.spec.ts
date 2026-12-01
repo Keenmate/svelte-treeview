@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 /**
  * Search status API on /test/search-status: maxSearchResultCount truncation detection,
@@ -10,7 +10,7 @@ import { test, expect } from './fixtures';
 test('a tree that STARTS with a searchTerm shows its matches (data must not land in the filtered view)', async ({
 	page
 }) => {
-	await page.goto('/test/search-status?term=Group 1');
+	await loadFixture(page, 'search-status?term=Group 1');
 	await expect(page.getByTestId('index-complete')).toHaveText('true');
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 	// …and typing a new term still filters against the real data.
@@ -19,14 +19,14 @@ test('a tree that STARTS with a searchTerm shows its matches (data must not land
 });
 
 test("default limit is no longer FlexSearch's silent 100", async ({ page }) => {
-	await page.goto('/test/search-status');
+	await loadFixture(page, 'search-status');
 	await expect(page.getByTestId('index-complete')).toHaveText('true');
 	await page.getByTestId('term').fill('Leaf');
 	await expect(page.getByTestId('status')).toHaveText('Leaf|200|false|1000');
 });
 
 test('maxSearchResultCount truncates and reports isLimited', async ({ page }) => {
-	await page.goto('/test/search-status');
+	await loadFixture(page, 'search-status');
 	await expect(page.getByTestId('index-complete')).toHaveText('true');
 	await page.getByTestId('term').fill('Leaf');
 	await page.getByTestId('limit-5').click();
@@ -37,7 +37,7 @@ test('maxSearchResultCount truncates and reports isLimited', async ({ page }) =>
 });
 
 test('onIndexProgress reports completion with processed === total', async ({ page }) => {
-	await page.goto('/test/search-status');
+	await loadFixture(page, 'search-status');
 	await expect(page.getByTestId('index-complete')).toHaveText('true');
 	await expect(page.getByTestId('index-progress')).toHaveText('220/220');
 });

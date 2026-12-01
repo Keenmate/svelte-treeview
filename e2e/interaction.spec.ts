@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator, expectUnchanged } from './fixtures';
+import { test, expect, loadFixture, type Page, type Locator, expectUnchanged } from './fixtures';
 
 /**
  * E2E coverage for /test/interaction (minimal fixture page; /examples/interaction
@@ -26,7 +26,7 @@ import { test, expect, type Page, type Locator, expectUnchanged } from './fixtur
  * tree uses expandLevel=3 (everything visible).
  */
 
-const PAGE = '/test/interaction';
+const PAGE = 'interaction';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -90,7 +90,7 @@ async function gotoInteraction(page: Page) {
 			/* localStorage can be blocked in some contexts; nothing to clean. */
 		}
 	});
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.locator('.stv__node').first()).toBeVisible();
 }
 
@@ -347,8 +347,13 @@ test.describe('Click Behavior tree', () => {
 		await card.getByLabel('Click Behavior:').selectOption('expand');
 
 		const docs = nodeContent(nodeInCard(card, '1'));
+		// The double-click window (400 ms) is Date.now()-based: freeze the page clock for the two
+		// clicks, or a loaded run spaces them out into two single clicks.
+		await page.clock.install();
+		await page.clock.pauseAt(Date.now() + 1000);
 		await docs.click();
 		await docs.click(); // within 400 ms: the double — consumed, no second toggle
+		await page.clock.resume(); // the collapse animation's timers
 		await expect(nodeInCard(card, '1.1')).toBeHidden(); // the first click's collapse (animated)
 		expect(await expectUnchanged(() => nodeInCard(card, '1.1').isVisible())).toBe(false); // and no re-open
 		await expect(outputValue(card, 'Focused Node')).toHaveText('(none)');
@@ -403,6 +408,24 @@ test.describe('Multi-Select tree', () => {
 		await expect(highlighted).toContainText('3');
 		// And the middle root-level path (Downloads = 2).
 		await expect(highlighted).toContainText('2');
+	});
+
+	// Regression: bidirectional bind on focusedNode used to route the value through
+	// the parent's $state proxy, deep-cloning the node into a separate reactive
+	// reference. _setFocusedNode then mutated the clone, leaving the canonical
+	// tree node's isFocused = true. Visible as both anchor and clicked node showing
+	// the focused style after a Shift+click range.
+	test('Shift+click range only marks the clicked node as focused (not the anchor)', async ({ page }) => {
+		await gotoInteraction(page);
+		const card = multiSelectCard(page);
+
+		await nodeContent(nodeInCard(card, '1')).click();
+		await nodeContent(nodeInCard(card, '3')).click({ modifiers: ['Shift'] });
+
+		await expect(nodeContent(nodeInCard(card, '1'))).toHaveClass(/stv__node-content--selected\b/);
+		await expect(nodeContent(nodeInCard(card, '3'))).toHaveClass(/stv__node-content--selected\b/);
+		await expect(card.locator('.stv__node-content--focused')).toHaveCount(1);
+		await expect(nodeContent(nodeInCard(card, '3'))).toHaveClass(/stv__node-content--focused\b/);
 	});
 
 	test('Clear All resets multi-select outputs', async ({ page }) => {

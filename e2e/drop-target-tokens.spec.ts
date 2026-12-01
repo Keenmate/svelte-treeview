@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Drop-target colours follow the page-wide `--base-drop-target-*` tokens
@@ -24,7 +24,7 @@ async function probe(page: Page, cls: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto('/test/drag-drop');
+	await loadFixture(page, 'drag-drop');
 	await expect(page.locator('[data-testid="section-single"] .stv__node').first()).toBeVisible();
 	await page.addStyleTag({
 		content: `:root { --base-drop-target-bg: ${BG}; --base-drop-target-bg-active: ${BG_ACTIVE}; --base-drop-target-border-color: ${BORDER}; }`

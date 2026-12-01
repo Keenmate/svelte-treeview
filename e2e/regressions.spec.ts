@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, loadFixture, type Page } from './fixtures';
 
 /**
  * Regressions from the 2026-11-19 review (docs/REVIEW-2026-11-19.md — R… / B… ids) on
@@ -7,7 +7,7 @@ import { test, expect, type Page } from './fixtures';
  * an id-minting input transform, a callback context menu with F2 / Del shortcuts.
  */
 
-const PAGE = '/test/regressions';
+const PAGE = 'regressions';
 
 const main = (page: Page) => page.getByTestId('main-section');
 const row = (page: Page, path: string) => main(page).locator(`.stv__node[data-tree-path="${path}"]`).first();
@@ -18,7 +18,7 @@ const call = (page: Page, tree: string, fn: string, ...args: unknown[]) =>
 const setSearch = (page: Page, term: string) => page.evaluate((t) => (window as any).fixture.setSearch(t), term);
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await page.waitForFunction(() => !!(window as any).fixture?.main && !!(window as any).fixture?.input);
 	await expect(row(page, '1.1.1')).toBeVisible();
 });
@@ -220,7 +220,7 @@ test('B13: search works without requestIdleCallback (Safari)', async ({ page }) 
 	await page.addInitScript(() => {
 		delete (window as any).requestIdleCallback;
 	});
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await page.waitForFunction(() => !!(window as any).fixture?.main);
 	expect(await page.evaluate(() => typeof (window as any).requestIdleCallback)).toBe('undefined');
 	await setSearch(page, 'zeta');
@@ -342,7 +342,7 @@ test.describe('props after init (§3.1)', () => {
 
 test.describe('before*Callback runner (REVIEW §4)', () => {
 	test.beforeEach(async ({ page }) => {
-		await page.goto(PAGE);
+		await loadFixture(page, PAGE);
 		await expect(row(page, '2')).toBeVisible();
 	});
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page, getRecordedCalls } from './fixtures';
+import { test, expect, loadFixture, type Page, getRecordedCalls } from './fixtures';
 
 /**
  * Custom menu renderer on /test/custom-menu: a consumer-rendered menu over the public API
@@ -6,7 +6,7 @@ import { test, expect, type Page, getRecordedCalls } from './fixtures';
  * runs the same activation path as the built-in menu — a veto is not bypassable.
  */
 
-const PAGE = '/test/custom-menu';
+const PAGE = 'custom-menu';
 
 /** Every recorded call's lines, in the order they happened. */
 async function log(page: Page): Promise<string[]> {
@@ -17,7 +17,7 @@ function item(page: Page, text: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-	await page.goto(PAGE);
+	await loadFixture(page, PAGE);
 	await expect(page.getByTestId('menu')).toBeVisible();
 });
 
