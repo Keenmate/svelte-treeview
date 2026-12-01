@@ -94,9 +94,13 @@
 	--stv-selected-outline: var(--base-selected-outline, none);
 	--stv-focused-bg: var(--base-focused-bg, transparent);
 	--stv-focused-text-color: var(--base-focused-text-color, currentColor);
-	--stv-focused-outline: var(--base-focused-outline, var(--base-outline-width, 1px) solid var(--stv-accent-color));
+	/* Keyboard-focus color (base-css-variables 2.3.0): the contract's --base-focused-outline-color, else the
+	   same 3:1 formula on --stv-accent-color (= web-multiselect's --ms-focus-color). Every focus mark (row
+	   ring, checkbox, the ⓘ button) draws with it, never with the raw accent. */
+	--stv-focus-color: var(--base-focused-outline-color, light-dark(color(from color(from var(--stv-accent-color) srgb-linear calc(r * min(1, 0.235 / (0.2126 * r + 0.7152 * g + 0.0722 * b))) calc(g * min(1, 0.235 / (0.2126 * r + 0.7152 * g + 0.0722 * b))) calc(b * min(1, 0.235 / (0.2126 * r + 0.7152 * g + 0.0722 * b)))) srgb r g b), color(from color(from color(from oklch(from var(--stv-accent-color) max(l, 0.72) c h) srgb clamp(0, r, 1) clamp(0, g, 1) clamp(0, b, 1)) srgb-linear calc(r + (1 - r) * clamp(0, (0.33 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) / (1 - (0.2126 * r + 0.7152 * g + 0.0722 * b)), 1)) calc(g + (1 - g) * clamp(0, (0.33 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) / (1 - (0.2126 * r + 0.7152 * g + 0.0722 * b)), 1)) calc(b + (1 - b) * clamp(0, (0.33 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) / (1 - (0.2126 * r + 0.7152 * g + 0.0722 * b)), 1))) srgb r g b)));
+	--stv-focused-outline: var(--base-focused-outline, var(--base-outline-width, 2px) solid var(--stv-focus-color));
 	/* = −(ring width), following --base-outline-width so a thicker ring stays inset. */
-	--stv-focused-outline-offset: calc(-1 * var(--base-outline-width, 1px));
+	--stv-focused-outline-offset: calc(-1 * var(--base-outline-width, 2px));
 	/* Opt-in `--selected-fill` flavor (Explorer-style strong fill). */
 	--stv-selected-fill-bg: color-mix(in srgb, var(--stv-accent-color) 30%, transparent);
 	--stv-selected-fill-text-color: inherit;
@@ -245,7 +249,7 @@
 	--stv-checkbox-checked-bg-hover: var(--stv-accent-color-hover);
 	--stv-checkbox-checkmark-color: var(--stv-text-color-on-accent);
 	--stv-checkbox-focus-ring-width: 2px;
-	--stv-checkbox-focus-ring-color: color-mix(in srgb, var(--stv-accent-color) 25%, transparent);
+	--stv-checkbox-focus-ring-color: var(--stv-focus-color);
 	--stv-checkbox-focus-box-shadow: 0 0 0 var(--stv-checkbox-focus-ring-width) var(--stv-checkbox-focus-ring-color);
 
 	/* -------------------------------------------------------------------------

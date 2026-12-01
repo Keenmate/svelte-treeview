@@ -214,7 +214,7 @@ One token list for both libraries — `--wtv-<name>` (web) = `--stv-<name>` (sve
 | color | `accent-color`, `accent-color-hover`, `active-bg`, `danger-color`, `danger-text-color`, `hover-bg`, `main-bg`, `shadow-color`, `success-color`, `text-color-1`, `text-color-3`, `text-color-on-accent` |
 | surface | `elevated-bg`, `focused-bg`, `node-info-reveal-bg`, `node-info-reveal-border-color`, `node-info-reveal-text-color`, `selected-bg`, `selected-bg-hover`, `selected-fill-bg` |
 | border | `border-color`, `border-radius-lg`, `border-radius-sm`, `border-width`, `input-border-color`, `selected-preset-ring-color` |
-| state | `disabled-opacity`, `focused-outline`, `focused-text-color`, `selected-fill-text-color`, `selected-outline`, `selected-text-color` |
+| state | `disabled-opacity`, `focus-color`, `focused-outline`, `focused-text-color`, `selected-fill-text-color`, `selected-outline`, `selected-text-color` |
 | typography | `font-family`, `font-size`, `font-size-sm`, `font-size-xs`, `font-weight-normal`, `font-weight-medium`, `font-weight-semibold` |
 | spacing | `spacing-lg`, `spacing-md`, `spacing-sm`, `spacing-xl`, `spacing-xs` |
 | animation | `ease-in`, `ease-out`, `ease-standard`, `node-transition`, `row-animation-distance`, `row-animation-duration`, `scroll-behavior`, `toggle-icon-transition`, `transition-fast`, `transition-medium`, `transition-normal`, `transition-slow` |

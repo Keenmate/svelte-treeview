@@ -152,6 +152,11 @@
 	user-select: none;
 }
 
+.stv__node-info:focus-visible {
+	outline: var(--stv-focused-outline);
+	outline-offset: 1px;
+}
+
 .stv__node-info::before {
 	content: '';
 	display: block;

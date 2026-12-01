@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Changed — one focus color for every focus mark (2026-12-01, = web-treeview)
+
+- New `--stv-focus-color`: the contract's `--base-focused-outline-color` (base-css-variables 2.3.0), else web-multiselect's 3:1 formula on the accent. The row ring (`--stv-focused-outline`), the checkbox ring (`--stv-checkbox-focus-ring-color`, was a 25 % accent tint) and the ⓘ button (new `:focus-visible` ring; it had the browser default) draw with it. The `--base-outline-width` fallback is the contract's 2px (was 1px).
+
 ### Changed — shortcuts use the platform's modifier: Ctrl, or ⌘ / Option on macOS (2026-12-01, = web-treeview)
 
 - Copy / cut / paste and select-all are core `Mod` shortcuts: `Mod+C` / `Mod+X` / `Mod+V` / `Mod+A` = ⌘ on Apple platforms, Ctrl elsewhere. Before, Ctrl **and** Meta worked everywhere — Ctrl+C copied on a Mac and Win+C was claimed on Windows. The CUA aliases (Ctrl+Insert, Shift+Insert, Shift+Delete) stay.
