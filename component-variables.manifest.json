@@ -249,6 +249,10 @@
     { "name": "stv-drop-placeholder-border-color-hover", "category": "empty", "usage": "Engaged placeholder border color; reads --base-drop-target-border-color" },
     { "name": "stv-drop-placeholder-box-shadow-hover", "category": "empty", "usage": "Engaged placeholder glow" },
     { "name": "stv-drop-placeholder-scale-hover", "category": "empty", "usage": "Engaged placeholder scale (default 1)" },
+    { "name": "stv-drop-placeholder-border-style-hover", "category": "empty", "usage": "Engaged placeholder border style (default solid)" },
+    { "name": "stv-drop-placeholder-accent", "category": "empty", "usage": "One accent driving the empty zone's border, text and icon; reads --base-drop-target-border-color" },
+    { "name": "stv-drop-placeholder-icon", "category": "empty", "usage": "Icon above the label (a mask filled with the accent); none drops it" },
+    { "name": "stv-drop-placeholder-icon-size", "category": "empty", "usage": "Placeholder icon size" },
     { "name": "stv-drop-placeholder-bg-drop-active", "category": "empty", "usage": "Empty drop zone background while drop-active (shouldHighlightOnPageDrag: a node is dragged on the page)" },
     { "name": "stv-drop-placeholder-border-color-drop-active", "category": "empty", "usage": "Empty drop zone border color while drop-active" },
 

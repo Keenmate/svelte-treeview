@@ -60,7 +60,7 @@
 	   horizontal scrollbar on any ancestor with overflow-x other than visible. */
 	box-sizing: border-box;
 	border: var(--stv-drop-placeholder-border) !important;
-	background-color: var(--stv-drop-placeholder-bg) !important;
+	background: var(--stv-drop-placeholder-bg) !important;
 	border-radius: var(--stv-drop-placeholder-border-radius);
 	min-height: var(--stv-drop-placeholder-min-height);
 	display: flex;
@@ -78,25 +78,57 @@
    to the mid-drag placeholder and the permanent one (isEmptyDropPlaceholderShown). */
 .stv__drop-placeholder:hover,
 .stv__drop-placeholder--active {
-	background-color: var(--stv-drop-placeholder-bg-hover) !important;
-	border-style: solid !important;
+	background: var(--stv-drop-placeholder-bg-hover) !important;
+	border-style: var(--stv-drop-placeholder-border-style-hover) !important;
 	border-color: var(--stv-drop-placeholder-border-color-hover) !important;
 	box-shadow: var(--stv-drop-placeholder-box-shadow-hover);
 	transform: scale(var(--stv-drop-placeholder-scale-hover));
 }
 
 .stv__drop-placeholder-content {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--stv-spacing-sm);
 	color: var(--stv-drop-placeholder-color);
 	font-size: var(--stv-font-size-sm);
 	font-weight: var(--stv-font-weight-medium);
+	letter-spacing: 0.01em;
 	padding: var(--stv-spacing-xl);
 	text-align: center;
+	opacity: 0.8;
+	transition: opacity var(--stv-transition-normal) var(--stv-ease-standard);
+}
+/* The icon above the label — a mask filled with the accent (a theme retints it). */
+.stv__drop-placeholder-content::before {
+	content: '';
+	width: var(--stv-drop-placeholder-icon-size);
+	height: var(--stv-drop-placeholder-icon-size);
+	background-color: var(--stv-drop-placeholder-color);
+	-webkit-mask: var(--stv-drop-placeholder-icon) no-repeat center / contain;
+	mask: var(--stv-drop-placeholder-icon) no-repeat center / contain;
+	transition: transform var(--stv-transition-normal) var(--stv-ease-standard);
+}
+.stv__drop-placeholder:hover .stv__drop-placeholder-content,
+.stv__drop-placeholder--active .stv__drop-placeholder-content,
+.stv__container--drop-active .stv__drop-placeholder-content {
+	opacity: 1;
+}
+/* A drag over the zone: the icon bobs toward the drop (paint-only). The loop length follows
+   --stv-transition-slow (0.3s → 1.1s), so motion="none", a data-motion section, the page level
+   and the OS reduced-motion setting all stop it (0s = no movement). */
+.stv__drop-placeholder--active .stv__drop-placeholder-content::before {
+	animation: stv-drop-placeholder-bob calc(var(--stv-transition-slow) * 3.667) var(--stv-ease-standard) infinite;
+}
+@keyframes stv-drop-placeholder-bob {
+	0%, 100% { transform: translateY(0); }
+	50% { transform: translateY(3px); }
 }
 
 /* Drop-active (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — the zone
    tints; the one under the pointer keeps the engaged look (web-dropzone's drop-active card). */
 .stv__container--drop-active .stv__drop-placeholder:not(.stv__drop-placeholder--active) {
-	background-color: var(--stv-drop-placeholder-bg-drop-active) !important;
+	background: var(--stv-drop-placeholder-bg-drop-active) !important;
 	border-color: var(--stv-drop-placeholder-border-color-drop-active) !important;
 }
 
@@ -106,7 +138,7 @@
 .stv__container.stv__tree-drop-zone--active {
 	outline: 2px dashed var(--stv-drop-placeholder-border-color-hover);
 	outline-offset: -2px;
-	background-color: var(--stv-drop-placeholder-bg-hover);
+	background: var(--stv-drop-placeholder-bg-hover);
 	transition: all var(--stv-transition-normal) var(--stv-ease-standard);
 }
 

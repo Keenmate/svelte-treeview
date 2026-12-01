@@ -385,22 +385,30 @@
 	/* -------------------------------------------------------------------------
 	   DROP PLACEHOLDER (empty tree)
 	   ------------------------------------------------------------------------- */
-	--stv-drop-placeholder-border: 2px dashed var(--base-drop-target-border-color, var(--stv-success-color));
-	--stv-drop-placeholder-color: var(--base-drop-target-border-color, var(--stv-success-color));
+	/* = web-treeview's --wtv-drop-placeholder-* (one theme drives both packages): a calm resting
+	   tint + a thin 45% dashed accent border, an icon above the label; engaged = a soft spotlight
+	   (bg-active in the middle fading to bg), a solid border and a lift shadow — no halo ring. */
+	--stv-drop-placeholder-accent: var(--base-drop-target-border-color, var(--stv-success-color));
+	--stv-drop-placeholder-border: 1.5px dashed color-mix(in srgb, var(--stv-drop-placeholder-accent) 45%, transparent);
+	--stv-drop-placeholder-color: var(--stv-drop-placeholder-accent);
 	--stv-drop-placeholder-min-height: calc(6 * var(--stv-rem));
-	--stv-drop-placeholder-bg: var(--stv-drag-over-bg);
+	--stv-drop-placeholder-bg: color-mix(in srgb, var(--stv-drag-over-bg) 45%, transparent);
 	--stv-drop-placeholder-border-radius: var(--stv-border-radius-lg);
+	/* Icon above the label (a mask filled with the accent); set to none to drop it. */
+	--stv-drop-placeholder-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M5 21h14'/%3E%3C/svg%3E");
+	--stv-drop-placeholder-icon-size: calc(2 * var(--stv-rem));
 	/* Engaged state (:hover + --active). scale-hover defaults to 1 — a scale() on a
 	   container-width placeholder spills past both edges and surfaces as a
 	   horizontal scrollbar; opt in only if you control the overflow. */
-	--stv-drop-placeholder-bg-hover: var(--stv-drag-over-highlight-bg);
-	--stv-drop-placeholder-border-color-hover: var(--base-drop-target-border-color, var(--stv-success-color));
-	--stv-drop-placeholder-box-shadow-hover: 0 0 0 4px color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 30%, transparent);
+	--stv-drop-placeholder-bg-hover: radial-gradient(ellipse 120% 180% at 50% 50%, var(--stv-drag-over-highlight-bg) 0%, var(--stv-drag-over-bg) 80%);
+	--stv-drop-placeholder-border-color-hover: var(--stv-drop-placeholder-accent);
+	--stv-drop-placeholder-border-style-hover: solid;
+	--stv-drop-placeholder-box-shadow-hover: var(--base-shadow-lg, 0 4px 12px var(--stv-shadow-color)), inset 0 0 24px -8px color-mix(in srgb, var(--stv-drop-placeholder-accent) 35%, transparent);
 	--stv-drop-placeholder-scale-hover: 1;
 	/* Drop-active (shouldHighlightOnPageDrag): a node is dragged somewhere over the page — same
 	   role as web-dropzone's --dz-dropzone-bg-drop-active. */
 	--stv-drop-placeholder-bg-drop-active: var(--stv-drag-over-bg);
-	--stv-drop-placeholder-border-color-drop-active: color-mix(in srgb, var(--base-drop-target-border-color, var(--stv-success-color)) 75%, transparent);
+	--stv-drop-placeholder-border-color-drop-active: color-mix(in srgb, var(--stv-drop-placeholder-accent) 75%, transparent);
 
 	/* -------------------------------------------------------------------------
 	   Z-INDEX LAYERS — on the shared --base-z-* scale; the drag overlays sit

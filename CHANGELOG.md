@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Changed — the empty drop zone has web-treeview's look (2026-12-01)
+
+- The empty-tree drop placeholder (`isEmptyDropPlaceholderShown`, or any drag over an empty tree) now looks like web-treeview's: an icon above the label, a thin 45% dashed accent border and a calmer tint at rest; engaged (hover / a drag over it) = a soft radial spotlight, a solid border, a lift shadow and a small icon bob (stops under `motion="none"`). New tokens `--stv-drop-placeholder-accent`, `-icon`, `-icon-size`, `-border-style-hover`; `-border`, `-bg`, `-bg-hover` and `-box-shadow-hover` have new defaults (`-bg-hover` is now a gradient, so the zone uses `background`, not `background-color`). Guarded by e2e/drop-target-tokens.spec.ts (= web-treeview's spec).
+- Internal: `/test/disabled-readonly` and `/test/keyboard-nav` read their query string while rendering, so they are no longer prerendered (the build reported a 500 for each).
+
 ### Added — drops from outside the tree: `isExternalDropEnabled` + `onExternalDrop` (2026-11-30, = web-treeview)
 
 - Since rc18 the tree's drag is a pointer drag, which never leaves its page — and nothing from outside could be dropped on a tree. `isExternalDropEnabled` (default `false`) accepts native browser drops: files from the desktop, text, a link or HTML from another page or app. `onExternalDrop(ctx)` gets `{ target, position, external: { types, files, data }, event }` (`target` null = the tree root; `data` = every non-file type's string) — the library inserts nothing. The drop lands on the node under the pointer (its allowed positions apply, floating pads too), else the tree root; the usual glow / pads / empty-zone visuals show while dragging over. `getIsExternalDropAllowedCallback(ctx)` can refuse by target or type (only `ctx.types` is known before the drop). Off while `dragDropMode` is `'none'`, disabled or read-only. New types `ExternalDropData`, `ExternalDragOverContext`, `ExternalDropContext`. Guarded by e2e/external-drop.spec.ts + /test/external-drop.
