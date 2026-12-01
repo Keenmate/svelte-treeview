@@ -6,7 +6,7 @@ spec pinning a known bug that isn't fixed yet is `test.fixme` / `test.fail` with
 
 The first three-browser run (2026-12-01, `npm run test:e2e:all`): Chromium and Firefox green,
 WebKit 4 failures (#1 – #4). Since specs wait for the ready signal (loadFixture), #2 and #4 no
-longer reproduce; #3 is not yet diagnosed — the cause may be the test, not the tree.
+longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits for the core resync.
 
 ---
 
@@ -30,14 +30,17 @@ longer reproduce; #3 is not yet diagnosed — the cause may be the test, not the
 - **Resolved 2026-12-01:** gone once the spec waited for the page to be ready (loadFixture +
   markFixtureReady) — the spec raced a page that was still loading.
 
-## 3. keyBindings: an unbound Backspace times out on WebKit — open, not diagnosed
+## 3. ~~keyBindings: an unbound Backspace times out on WebKit~~ — not a component bug
 
 - **Where:** `keyboard-nav.spec.ts` "keyBindings … null leaves a key alone".
-- **Symptom:** the step that presses Backspace with the binding set to `null` times out; the page
-  seems to navigate back (WebKit's Backspace = history back when nothing handles the key).
-- **Where it bites users:** if confirmed, a tree that leaves Backspace unbound lets it reach the
-  browser — expected browser behaviour, so likely a test problem.
-- **Possible fix:** —
+- **Symptom:** the step that presses Backspace with the binding set to `null` times out on WebKit.
+- **Cause:** a key bound to `null` is left to the page (not prevented), and WebKit's default for
+  Backspace on a non-editable target is "history back" — the page navigated away. Chromium and
+  Firefox have no such default. (web-multiselect hit the same, af202a8.)
+- **Where it bites users:** `keyBindings: { Backspace: null }` hands Backspace to the page —
+  expected; a page that doesn't want "back" prevents it itself.
+- **Resolved 2026-12-01:** the test records the key on the page, checks the tree did not prevent
+  it, and prevents it there (web-treeview the same).
 
 ## 4. ~~Sequential search scroll on WebKit~~ — not a component bug
 

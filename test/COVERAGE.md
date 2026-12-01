@@ -55,9 +55,7 @@ Run: `npm run test:e2e` (chromium), `npm run test:e2e:all` (chromium + firefox +
 
 | Feature | Status | Spec | Fixture |
 | --- | :-: | --- | --- |
-| Arrow / Home / End / Page keys, Backspace, `navigationPreset` (classic / wai-aria), RTL, `keyBindings` | △ | `keyboard-nav.spec.ts` | `keyboard-nav` |
-
-`△`: "keyBindings … null leaves a key alone" fails on WebKit — NOTES.md #3.
+| Arrow / Home / End / Page keys, Backspace, `navigationPreset` (classic / wai-aria), RTL, `keyBindings` | ✓ | `keyboard-nav.spec.ts` | `keyboard-nav` |
 
 ## 5. Search & filter
 
