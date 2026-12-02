@@ -9,7 +9,7 @@ export interface MenuPoint {
 }
 
 /**
- * Why a menu closed (the argument of {@link OpenMenuOptions.closeCallback}):
+ * Why a menu closed (the argument of {@link OpenMenuOptions.onClose}):
  * - `'action'` — a leaf item ran (and doesn't keep the menu open)
  * - `'escape'` — Escape on the root menu
  * - `'tab'` — Tab / Shift+Tab (focus leaves the menu)
@@ -89,8 +89,8 @@ export interface OpenMenuOptions<Ctx, A extends string = string> {
    * item runs, and its menu level re-renders once the returned promise settles.
    */
   runAction?(item: MenuItem<Ctx, A>, invocation: MenuInvocation): unknown;
-  /** Called once when the menu closes, with the reason. Not called when nothing was shown. */
-  closeCallback?(reason: MenuCloseReason): void;
+  /** Event, dispatched once when the menu closes, with the reason. Not dispatched when nothing was shown. */
+  onClose?(reason: MenuCloseReason): void;
   /**
    * Fill one item element yourself. Runs after the element got its classes /
    * ARIA / `data-*`; when you leave it empty the default content (icon, label,

@@ -112,7 +112,7 @@ export interface AnchorOptions {
    * Sugar for building `{ ...floatingUiPlatform, getOffsetParent: () =>
    * getFixedPositionOffsetParent(floating) }` yourself and passing it as
    * {@link platform}. Ignored when an explicit `platform` is given (yours wins).
-   * Pairs with {@link driftCallback}. Default `false`.
+   * Pairs with {@link onPositionDrift}. Default `false`.
    */
   shouldUseFixedContainingBlock?: boolean;
   /** Extra viewport-edge padding (px) before flipping switches sides. Default `0`. */
@@ -162,22 +162,22 @@ export interface AnchorOptions {
    * must be a child of the floating element and is typically a small rotated square.
    */
   arrow?: { element: HTMLElement; padding?: number };
-  /** Called after each placement with the resolved placement. */
-  placedCallback?(placement: Placement): void;
+  /** Event, dispatched after each placement with the resolved placement. */
+  onPlaced?(placement: Placement): void;
   /** Called after each placement with the computed viewport coordinates + placement. */
   computedCallback?(data: { x: number; y: number; placement: Placement }): void;
   /**
-   * Called after a placement ONLY when the panel drifted from where it was
+   * Event, dispatched after a placement ONLY when the panel drifted from where it was
    * positioned — i.e. an ancestor establishes a fixed containing block the
    * heuristic doesn't recognise (typically `contain` / `container-type`). Not
-   * called when the panel is on target. Core runs a {@link detectFixedDrift}
+   * dispatched when the panel is on target. Core runs a {@link detectFixedDrift}
    * measurement each frame against the floating element's fixed-CB offset parent,
-   * so it fires whenever drift persists — guard against repeated warnings on your
+   * so it is dispatched whenever drift persists — guard against repeated warnings on your
    * side (e.g. a once-per-instance flag). Intended to pair with
    * {@link shouldUseFixedContainingBlock}; needs a real-element reference (skipped for a
    * virtual/cursor reference). The report carries the drift + likely CSS culprit.
    */
-  driftCallback?(report: DriftReport): void;
+  onPositionDrift?(report: DriftReport): void;
 }
 
 /** The teardown handle returned by {@link anchor}. */

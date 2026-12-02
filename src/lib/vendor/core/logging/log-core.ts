@@ -57,6 +57,12 @@ export type MethodFactory = (
     loggerName: string | undefined,
 ) => LogFn;
 
+/** Options of `setLevel()` / `enableAll()` / `disableAll()`. */
+export interface SetLevelOptions {
+    /** Save the level to localStorage (`km-log:NS:CAT`) so it survives a reload. Default `true`. */
+    shouldPersist?: boolean;
+}
+
 /** The engine's full logger surface (superset of the public {@link Logger}). */
 export interface CoreLogger {
     readonly name: string | undefined;
@@ -69,11 +75,11 @@ export interface CoreLogger {
     error: LogFn;
     log: LogFn;
     getLevel(): number;
-    setLevel(level: LogLevelDesc, persist?: boolean): void;
+    setLevel(level: LogLevelDesc, opts?: SetLevelOptions): void;
     setDefaultLevel(level: LogLevelDesc): void;
     resetLevel(): void;
-    enableAll(persist?: boolean): void;
-    disableAll(persist?: boolean): void;
+    enableAll(opts?: SetLevelOptions): void;
+    disableAll(opts?: SetLevelOptions): void;
     rebuild(): void;
 }
 
@@ -139,12 +145,61 @@ function bindMethod(methodName: string): LogFn {
     return typeof method === 'function' ? (method.bind(console) as LogFn) : noop;
 }
 
+// ── log sink (tests: `/testing` captureConsole) ──────────────────────────────
+
+/** Where a log line came from — the logger's name (`NS:CAT`) and, for an instance logger, its label. */
+export interface LogSource {
+    logger?: string;
+    instance?: string;
+}
+
+/**
+ * @internal A capture of core's logger output (`/testing` `captureConsole()`): while set, every
+ * logger method whose level is in `levels` emits into `emit` instead of the console — the type
+ * loggers (re-bound when the sink changes) and the instance loggers (checked per call) alike.
+ */
+export interface LogSink {
+    readonly levels: ReadonlySet<string>;
+    emit(level: string, args: unknown[], source: LogSource): void;
+}
+
+interface LogSinkState {
+    sink: LogSink | null;
+    /** One per copy of core: re-bind that copy's loggers (their methods are bound at creation). */
+    rebinds: Set<() => void>;
+}
+
+const sinkState = (): LogSinkState =>
+    sharedState(sharedStateKey('log-sink'), () => ({ sink: null, rebinds: new Set<() => void>() }));
+
+/** @internal The active {@link LogSink}, or `null`. */
+export function getLogSink(): LogSink | null {
+    return sinkState().sink;
+}
+
+/** @internal Install (or clear, `null`) the page-wide {@link LogSink}; every copy of core re-binds its loggers. */
+export function setLogSink(sink: LogSink | null): void {
+    const state = sinkState();
+    if (state.sink === sink) return;
+    state.sink = sink;
+    for (const rebind of [...state.rebinds]) {
+        try {
+            rebind();
+        } catch {
+            // One copy's loggers failing to re-bind must not stop the others.
+        }
+    }
+}
+
 /**
  * Pick the best real console method to BIND (not wrap) for `methodName`.
  * `debug` maps to `console.log` (matching loglevel); everything else uses its
- * namesake when present, falling back to `console.log`, then to noop.
+ * namesake when present, falling back to `console.log`, then to noop. While a
+ * {@link LogSink} takes the level, the line goes there instead.
  */
-function realMethod(methodName: string): LogFn {
+function realMethod(methodName: string, loggerName?: string): LogFn {
+    const sink = sinkState().sink;
+    if (sink?.levels.has(methodName)) return (...args: unknown[]) => sink.emit(methodName, args, { logger: loggerName });
     if (methodName === 'debug') methodName = 'log';
     if (typeof console === 'undefined') return noop;
     const c = console as unknown as Record<string, unknown>;
@@ -153,7 +208,7 @@ function realMethod(methodName: string): LogFn {
     return noop;
 }
 
-const defaultMethodFactory: MethodFactory = (methodName) => realMethod(methodName);
+const defaultMethodFactory: MethodFactory = (methodName, _level, loggerName) => realMethod(methodName, loggerName);
 
 /** Level `enableLogging()` applies when called with no argument (element, type and page alike). */
 export const DEFAULT_ENABLED_LOG_LEVEL: LogLevelDesc = 'debug';
@@ -271,9 +326,9 @@ class LoggerImpl implements CoreLogger {
         return this.inheritedLevel;
     }
 
-    setLevel(level: LogLevelDesc, persist?: boolean): void {
+    setLevel(level: LogLevelDesc, opts?: SetLevelOptions): void {
         this.userLevel = normalizeLevel(level);
-        if (persist !== false) this.persist(this.userLevel);
+        if (opts?.shouldPersist !== false) this.persist(this.userLevel);
         this.replaceLoggingMethods();
     }
 
@@ -293,12 +348,12 @@ class LoggerImpl implements CoreLogger {
         this.replaceLoggingMethods();
     }
 
-    enableAll(persist?: boolean): void {
-        this.setLevel(LOG_LEVELS.TRACE, persist);
+    enableAll(opts?: SetLevelOptions): void {
+        this.setLevel(LOG_LEVELS.TRACE, opts);
     }
 
-    disableAll(persist?: boolean): void {
-        this.setLevel(LOG_LEVELS.SILENT, persist);
+    disableAll(opts?: SetLevelOptions): void {
+        this.setLevel(LOG_LEVELS.SILENT, opts);
     }
 
     rebuild(): void {
@@ -313,6 +368,8 @@ class LoggerImpl implements CoreLogger {
 }
 
 root = new LoggerImpl(undefined, defaultMethodFactory);
+// A sink installed / removed later re-binds this copy's loggers (root + every named one).
+sinkState().rebinds.add(() => root!.rebuild());
 
 /**
  * Get (or lazily create) the shared named logger for `name`. Named loggers are
@@ -329,4 +386,24 @@ export function getLogger(name: string): CoreLogger {
         logger = byName[name] = new LoggerImpl(name, root!.methodFactory);
     }
     return logger;
+}
+
+/**
+ * @internal Test hook (`resetPageState`): drop the log sink, remove the persisted levels
+ * (`km-log:*`, and the current prefix's) from localStorage and restore the default prefix.
+ */
+export function __resetLogPersistence(): void {
+    setLogSink(null);
+    const prefixes = new Set(['km-log', persistState().prefix]);
+    try {
+        const storage = typeof window !== 'undefined' ? window.localStorage : undefined;
+        if (storage) {
+            for (const key of Object.keys(storage)) {
+                if ([...prefixes].some((prefix) => key.startsWith(`${prefix}:`))) storage.removeItem(key);
+            }
+        }
+    } catch {
+        // storage unavailable
+    }
+    setLogPersistKeyPrefix('km-log');
 }

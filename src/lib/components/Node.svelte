@@ -212,7 +212,7 @@
 			shouldCloseOnEscape: true,
 			shouldCloseOnOutsideClick: true,
 			shouldCloseOnScroll: true,
-			closeCallback: () => { isRevealOpen = false }
+			onClose: () => { isRevealOpen = false }
 		})
 		handle.open()
 		return () => handle.destroy()

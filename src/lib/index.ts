@@ -69,10 +69,11 @@ export {
 export type { Logger, LogLevelDesc } from "./logger.js"
 
 // Theme context (vendored core SPEC §12.10) — the page / themeSource dark-light signal
-// shared with every Keenmate component on the page. setThemeMode('dark'|'light'|'auto')
+// shared with every Keenmate component on the page. The page setting
+// window.components.theme = 'dark'|'light'|'auto' (core 1.0.0; was setThemeMode())
 // forces it for ALL of them (web-* components included); Tree's `themeSource` prop picks
 // where one tree reads it from.
-export { setThemeMode, getThemeMode, getThemeContext, observeThemeContext } from "./vendor/core/environment/theme.js"
+export { getThemeContext, observeThemeContext } from "./vendor/core/environment/theme.js"
 export type { ColorScheme, ThemeMode, ThemeSource, ThemeListener } from "./vendor/core/environment/theme.js"
 
 // Export performance logging utilities
@@ -100,7 +101,6 @@ export {
     observeViewport,
     getEnvironment,
     classifyDevice,
-    configureBreakpoints,
     TABLET_MIN_SHORT_SIDE
 } from "./vendor/core/environment/environment.js"
 export type {

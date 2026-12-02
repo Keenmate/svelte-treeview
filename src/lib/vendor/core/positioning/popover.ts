@@ -119,10 +119,10 @@ export interface PopoverOptions extends Omit<AnchorOptions, 'inheritThemeFrom'> 
    */
   overlayGroup?: unknown;
   /**
-   * The popover closed, for any reason (see {@link PopoverCloseReason}) — `close()` and
+   * Event, dispatched when the popover closed, for any reason (see {@link PopoverCloseReason}) — `close()` and
    * `destroy()` in code report `'api'`. Runs after the panel is unmounted.
    */
-  closeCallback?(reason: PopoverCloseReason): void;
+  onClose?(reason: PopoverCloseReason): void;
 }
 
 /** Handle returned by {@link createPopover}. */
@@ -131,7 +131,7 @@ export interface PopoverHandle {
   readonly isOpen: boolean;
   /** Mount + position the panel and keep it placed. */
   open(): void;
-  /** Unmount the panel and stop positioning (`closeCallback('api')`). */
+  /** Unmount the panel and stop positioning (`onClose('api')`). */
   close(): void;
   /** Recompute the position once (no-op when closed or not anchored). */
   update(): void;
@@ -186,7 +186,7 @@ export function createPopover(opts: PopoverOptions): PopoverHandle {
     shouldCloseOnScroll,
     shouldCloseOnResize,
     overlayGroup,
-    closeCallback,
+    onClose,
     ...anchorOptions
   } = opts;
   const isInOverlayTree = !!shouldCloseOnEscape || !!shouldCloseOnOutsideClick || 'overlayGroup' in opts;
@@ -232,7 +232,7 @@ export function createPopover(opts: PopoverOptions): PopoverHandle {
       const attempt = ++revealAttempt;
       setTimeout(() => attempt === revealAttempt && reveal(), REVEAL_FALLBACK_MS);
     }
-    const { placedCallback, beforeComputeCallback } = anchorOptions;
+    const { onPlaced, beforeComputeCallback } = anchorOptions;
     const theme = themeSource();
     /** Only a reference that was in the page at anchoring and left since counts as removed. */
     const wasConnected = !!referenceElement()?.isConnected;
@@ -250,9 +250,9 @@ export function createPopover(opts: PopoverOptions): PopoverHandle {
         }
         beforeComputeCallback?.();
       },
-      placedCallback(placement) {
+      onPlaced(placement) {
         if (isOpen) reveal();
-        placedCallback?.(placement);
+        onPlaced?.(placement);
       },
     });
   };
@@ -295,11 +295,11 @@ export function createPopover(opts: PopoverOptions): PopoverHandle {
     hide();
     overlay?.destroy(); // also closes overlays opened from inside the panel
     overlay = undefined;
-    if (!closeCallback) return;
+    if (!onClose) return;
     try {
-      closeCallback(reason);
+      onClose(reason);
     } catch (error) {
-      coreLog(panel, 'UI', 'ELEMENT').error('popover closeCallback threw', error);
+      coreLog(panel, 'UI', 'ELEMENT').error('popover onClose threw', error);
     }
   };
 
@@ -312,7 +312,7 @@ export function createPopover(opts: PopoverOptions): PopoverHandle {
         watchScrollClose({
           reference,
           isInside: (event) => event.composedPath().includes(panel), // its own list scrolling
-          scrollCallback: () => {
+          closeCallback: () => {
             if (isOn(shouldCloseOnScroll, panel)) closeWith('scroll');
           },
         }),

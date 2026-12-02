@@ -32,14 +32,14 @@ export interface SelectionOptions<K> {
   getOrderedKeys: () => readonly K[];
   /** A key that can't be selected (a disabled row, a group header); default: all can. */
   isSelectable?: (key: K) => boolean;
-  /** After every change (not called when nothing changed, nor for `isSilent` writes). */
-  changeCallback?: (change: SelectionChange<K>) => void;
-  /** Log source for a throwing `changeCallback`. */
+  /** Event, dispatched after every change (not when nothing changed, nor for `isSilent` writes). */
+  onSelectionChange?: (change: SelectionChange<K>) => void;
+  /** Log source for a throwing `onSelectionChange`. */
   logSource?: unknown;
 }
 
 export interface WriteOptions {
-  /** Don't call `changeCallback` (a programmatic write the component reports itself, or not at all). */
+  /** Don't dispatch `onSelectionChange` (a programmatic write the component reports itself, or not at all). */
   isSilent?: boolean;
 }
 
@@ -65,7 +65,7 @@ export interface KeySelection<K> {
 }
 
 export function createSelection<K>(options: SelectionOptions<K>): KeySelection<K> {
-  const { getOrderedKeys, changeCallback } = options;
+  const { getOrderedKeys, onSelectionChange } = options;
   const isSelectable = options.isSelectable ?? ((): boolean => true);
   const mode = (): KeySelectionMode => {
     const m = typeof options.mode === 'function' ? options.mode() : options.mode;
@@ -79,8 +79,8 @@ export function createSelection<K>(options: SelectionOptions<K>): KeySelection<K
     const added = [...next].filter((k) => !selected.has(k));
     const removed = [...selected].filter((k) => !next.has(k));
     selected = next;
-    if ((!added.length && !removed.length) || opts.isSilent || !changeCallback) return;
-    runSafely(() => changeCallback({ added, removed, values: [...selected] }), { source: options.logSource ?? null, message: 'selection changeCallback threw' });
+    if ((!added.length && !removed.length) || opts.isSilent || !onSelectionChange) return;
+    runSafely(() => onSelectionChange({ added, removed, values: [...selected] }), { source: options.logSource ?? null, message: 'selection onSelectionChange threw' });
   };
 
   /** The selectable keys between `a` and `b` (inclusive) in display order; `[b]` when `a` isn't shown. */

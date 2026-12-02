@@ -39,6 +39,13 @@ The manifest's three modes:
    `docs/parity.md`, CHANGELOG.
 5. Adding a new vendored file or mirror: add it to the manifest in the same commit.
 
+## Status (2026-12-01, core 1.0.0 content @ 26f9709)
+
+- **In sync:** everything (core HEAD = the 1.0.0 content; published as 1.0.0 later).
+- Core 1.0.0 renames followed: on* = event / *Callback = relied on (`afterExitCallback`, `onDragMove` / `onDrop` / `onDragCancel`, `onClose`), `KeyChord.is*Pressed`, `setLevel(level, { shouldPersist })`, the page settings `window.components.theme` / `.breakpoints` / `.os` (`setThemeMode` / `getThemeMode` / `configureBreakpoints` are gone from the public exports). OS from `navigator.platform` first (WebKit on Windows is not a Mac).
+- New group **testing**: core `/testing` (captureConsole, cleanup, resetPageState, stubs) for the vendored tests and the package's own (rulebook C-TE-16); `index.ts` / `page-state.ts` cut to the vendored modules. Test-only, kept out of the npm package. New file `dom/focus-style.ts` (menu helpers).
+- Loader hook mirror: the hook ctx also carries `labels` / `isReadonly` / `isDisabled` (core 2aea71d).
+
 ## Status (2026-11-26, core @ a23b258)
 
 - **In sync:** everything (`menu helpers` re-vendored after core fixed its `--base-*` fallbacks).

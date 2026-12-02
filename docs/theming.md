@@ -139,7 +139,7 @@ Same model as every Keenmate web component (core theme context, SPEC §12.10 —
 
 1. **Per-instance `theme` prop** — `'dark' | 'light'`, forwarded to `.stv__container` as `data-theme`. Beats everything.
 2. **Theme context** — detected in JS once per page and mirrored onto `.stv__container` as `data-context-theme`:
-   - `setThemeMode('dark' | 'light')` forces every Keenmate component on the page (`'auto'` resumes detection);
+   - the page setting `window.components.theme = 'dark' | 'light'` forces every Keenmate component on the page (`'auto'` resumes detection);
    - else the tree's **`themeSource`**: `'closest'` (the nearest ancestor carrying a signal, re-resolved when one changes),
      a CSS selector (nearest matching ancestor, else first match), or an `Element`;
    - else the **page**: `data-theme` / `data-bs-theme` / `.dark` / `.light` on `<html>`, then `<body>`.
@@ -158,8 +158,8 @@ A theme signal on a wrapper `<div>` is **not** read by default — only the page
 </section>
 ```
 
-`setThemeMode`, `getThemeMode`, `getThemeContext`, `observeThemeContext` and the `ThemeSource` / `ColorScheme` / `ThemeMode`
-types are exported. The detection state lives on `globalThis` (a `Symbol.for` key), so it's shared with the web-* components
+`getThemeContext`, `observeThemeContext` and the `ThemeSource` / `ColorScheme` / `ThemeMode`
+types are exported (the force is the page setting `window.components.theme`, core 1.0.0 — `setThemeMode()` / `getThemeMode()` are gone). The detection state lives on `globalThis` (a `Symbol.for` key), so it's shared with the web-* components
 on the same page.
 
 The implementation uses **Strategy B**: every visible color in `variables.css` uses `light-dark(<light>, <dark>)` for its

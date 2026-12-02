@@ -159,3 +159,17 @@ export function registerPageLoggingTarget(bundle: PageLoggingTarget): void {
 export function __resetPageLogging(): void {
   state().controls.resetLogging();
 }
+
+/**
+ * @internal Test hook (`resetPageState`): clear the page level AND every component type's own levels
+ * (`window.components[tag].logging.enableLogging()`, persisted ones included) — every category falls
+ * back to `warn`.
+ */
+export function __resetLoggingLevels(): void {
+  const s = state();
+  s.controls.resetLogging();
+  for (const bundle of s.bundles) {
+    const reset = (bundle as { resetLogging?: () => void }).resetLogging;
+    if (typeof reset === 'function') reset.call(bundle);
+  }
+}

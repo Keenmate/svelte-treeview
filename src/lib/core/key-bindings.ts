@@ -93,7 +93,7 @@ export function isNavigationAction(value: unknown): value is NavigationAction {
 	return typeof value === 'string' && ACTION_NAMES.has(value);
 }
 
-const chordId = (c: KeyChord) => `${c.ctrl ? 'c' : ''}${c.alt ? 'a' : ''}${c.shift ? 's' : ''}${c.meta ? 'm' : ''}:${c.key}`;
+const chordId = (c: KeyChord) => `${c.isCtrlPressed ? 'c' : ''}${c.isAltPressed ? 'a' : ''}${c.isShiftPressed ? 's' : ''}${c.isMetaPressed ? 'm' : ''}:${c.key}`;
 
 /**
  * The active bindings: the preset's map with `overrides` merged on top, per chord. An entry whose

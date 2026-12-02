@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0-rc18] - 2026-11-22
 
+### Changed — vendored core resynced to the 1.0.0 content (2026-12-01)
+
+- **Theme / breakpoints are page settings:** `window.components.theme = 'dark' | 'light' | 'auto'` replaces `setThemeMode()` / `getThemeMode()`, and `window.components.breakpoints = { mobile, tablet, desktop } | null` replaces `configureBreakpoints()`. The three functions are no longer exported. `getThemeContext` / `observeThemeContext` stay.
+- **Platform from `navigator.platform` first:** a browser whose user agent claims a Mac on another OS (Playwright's WebKit on Windows, UA spoofing) gets Ctrl shortcuts and Ctrl labels again. `window.components.os` overrides it page-wide.
+- **Page loader hook:** `window.components.renderLoadingCallback` now also gets `ctx.labels`, `ctx.isReadonly` and `ctx.isDisabled`, like core's components.
+- Internal: unit tests use core's `/testing` helpers (vendored, not shipped); docs/CORE-SYNC.md has the details.
+
 ### Changed — one focus color for every focus mark (2026-12-01, = web-treeview)
 
 - New `--stv-focus-color`: the contract's `--base-focused-outline-color` (base-css-variables 2.3.0), else web-multiselect's 3:1 formula on the accent. The row ring (`--stv-focused-outline`), the checkbox ring (`--stv-checkbox-focus-ring-color`, was a 25 % accent tint) and the ⓘ button (new `:focus-visible` ring; it had the browser default) draw with it. The `--base-outline-width` fallback is the contract's 2px (was 1px).

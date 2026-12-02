@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
-	import { onMount } from 'svelte';
 	import Tree from '$lib/components/Tree.svelte';
-	import { setThemeMode } from '$lib/index.js';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 
 	// e2e fixture for the theme context (vendored core SPEC §12.10): themeSource unset
 	// (page) / 'closest' / selector, nearest-ancestor-wins, per-instance `theme` on top,
-	// setThemeMode() force. Tests drive <html data-theme> + section attributes directly.
+	// window.components.theme force. Tests drive <html data-theme> + section attributes directly.
 	// Targeted by e2e/theme-context.spec.ts.
 
 	type Item = { id: number; path: string; name: string };
@@ -18,9 +15,6 @@
 	const sortByPath = ({ nodes }: { nodes: LTreeNode<Item>[] }) =>
 		[...nodes].sort((a, b) => a.path.localeCompare(b.path));
 
-	onMount(() => {
-		ensureFixtureHooks().setThemeMode = setThemeMode;
-	});
 </script>
 
 <main>

@@ -97,8 +97,8 @@
 		 *  `'closest'` = the nearest ancestor carrying such a signal (re-resolved when one
 		 *  changes); a CSS selector = the nearest matching ancestor, else the first match; or an
 		 *  `Element`. The result is mirrored onto `.stv__container` as `data-context-theme`.
-		 *  No signal anywhere → the inherited `color-scheme` applies. `setThemeMode()` forces it
-		 *  for every component on the page. */
+		 *  No signal anywhere → the inherited `color-scheme` applies. `window.components.theme`
+		 *  forces it for every component on the page. */
 		themeSource?: ThemeSource;
 		/** Animation speed for this tree (core motion level, SPEC §12.16 — the same `motion`
 		 *  every Keenmate web component has): `'none' | 'snappy' | 'smooth'`, or `'auto'`
@@ -415,7 +415,7 @@
 						isSnippet && snippetHost ? (el) => el.appendChild(snippetHost) : undefined,
 					runAction: (item, { triggerElement, sourceEvent }) =>
 						engine.activateMenuItem(item, ctx, triggerElement, sourceEvent),
-					closeCallback: () => {
+					onClose: () => {
 						if (contextMenuHandle !== menu) return; // replaced by a newer open / torn down
 						contextMenuHandle = null;
 						if (engine.isContextMenuOpen) engine.closeContextMenu();
@@ -1044,7 +1044,7 @@
 				class="stv__loading-overlay"
 				role="status"
 				aria-label={loadingText || undefined}
-				use:pageLoader={{ hook: pageLoaderHook, label: loadingText }}
+				use:pageLoader={{ hook: pageLoaderHook, label: loadingText, labels: engine.labelsView, isReadonly: engine.isReadonly, isDisabled: engine.isDisabled }}
 			></div>
 		{:else}
 			<div class="stv__loading-overlay" role="status" aria-label={loadingText || undefined}>

@@ -99,16 +99,14 @@ Run: `npm run test:e2e` (chromium), `npm run test:e2e:all` (chromium + firefox +
 | Feature | Status | Spec | Fixture |
 | --- | :-: | --- | --- |
 | Callback + snippet menus, submenus, positioning, dismiss | ✓ | `context-menu.spec.ts` | `context-menu` |
-| Built-in actions, `beforeActionCallback` / `onAction`, shortcuts shown formatted | △ | `menu-actions.spec.ts` | `menu-actions` |
+| Built-in actions, `beforeActionCallback` / `onAction`, shortcuts shown formatted | ✓ | `menu-actions.spec.ts` | `menu-actions` |
 | Custom menu over empty space (`menuContext(null)`, `activateMenuItem`) | ✓ | `custom-menu.spec.ts` | `custom-menu` |
-
-`△`: "item shortcut is shown formatted" fails on WebKit — NOTES.md #1.
 
 ## 10. Appearance
 
 | Feature | Status | Spec | Fixture |
 | --- | :-: | --- | --- |
-| Theme context (`setThemeMode`, `themeSource`, `theme` prop) | ✓ | `theme-context.spec.ts` | `theme-context` |
+| Theme context (`window.components.theme`, `themeSource`, `theme` prop) | ✓ | `theme-context.spec.ts` | `theme-context` |
 | Dark-mode signals (Debug brand theme) | ✓ | `theming.spec.ts` | `theming` |
 | Motion level (`motion` prop, `data-motion`, page switch) | ✓ | `motion-level.spec.ts` | `motion` |
 | Motion token chain | ✓ | `motion.spec.ts` | `contract-parity` |

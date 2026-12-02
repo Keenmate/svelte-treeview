@@ -29,6 +29,7 @@
     "dist",
     "!dist/**/*.test.*",
     "!dist/**/*.spec.*",
+    "!dist/vendor/core/testing",
     "!dist/demo",
     "ai",
     "CHANGELOG.md",

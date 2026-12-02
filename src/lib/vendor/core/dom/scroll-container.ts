@@ -30,7 +30,8 @@ export interface ScrollIntoContainerOptions extends FindScrollContainerOptions {
   block?: ScrollLogicalPosition;
   /** Same values, horizontal axis. Default `'nearest'`. */
   inline?: ScrollLogicalPosition;
-  /** Default `'auto'` (instant). The caller decides (e.g. from its `--*-scroll-behavior` token). */
+  /** Default `'auto'`: follows the container's CSS `scroll-behavior` (animates in a `smooth` one); `'instant'` always
+   *  jumps (e.g. positioning a list that just opened). The caller decides (e.g. from its `--*-scroll-behavior` token). */
   behavior?: ScrollBehavior;
   /** Scroll this container instead of searching (a component that knows its scroller). */
   container?: HTMLElement | null;
@@ -242,7 +243,8 @@ export interface ScrollBox {
 export interface ScrollContainerToBoxOptions {
   /** `'nearest'` (default) moves only as far as needed — a fully visible box stays put; `'start'` / `'center'` / `'end'` align it. */
   block?: ScrollLogicalPosition;
-  /** `'auto'` (default) sets `scrollTop` synchronously (a virtual list renders the new window right after); `'smooth'` animates. */
+  /** `'auto'` (default) sets `scrollTop` (a virtual list renders the new window right after) — it still animates when the
+   *  container's CSS `scroll-behavior` is `smooth`; `'instant'` always jumps; `'smooth'` animates. */
   behavior?: ScrollBehavior;
   /**
    * Extra top inset in px on top of the container's `scroll-padding-top` — a sticky header measured

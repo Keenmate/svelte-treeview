@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLogger, getLogPersistKeyPrefix, LOG_LEVELS, setLogPersistKeyPrefix } from './log-core.js';
 import { getCoreLogging } from './element-logger.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 // Review L-02 / L-09: every component bundles its own copy of core; `vi.resetModules()` +
 // a dynamic import gives a second module instance, i.e. another bundle on the same page.
 
 afterEach(() => {
-  setLogPersistKeyPrefix('km-log');
-  localStorage.clear();
+  cleanup();
+  resetPageState(); // the persist prefix + the levels stored under km-log:* / the current prefix
 });
 
 describe('logging across copies of core', () => {

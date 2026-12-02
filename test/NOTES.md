@@ -6,12 +6,12 @@ spec pinning a known bug that isn't fixed yet is `test.fixme` / `test.fail` with
 
 The first three-browser run (2026-12-01, `npm run test:e2e:all`): Chromium and Firefox green,
 WebKit 4 failures (#1 – #4). Since specs wait for the ready signal (loadFixture), #2 and #4 no
-longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits for the core resync
-(and with it the `Mod` shortcuts on WebKit).
+longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 was fixed in core
+(OS from `navigator.platform`) and arrived with the vendored-core resync — all three browsers green.
 
 ---
 
-## 1. Shortcuts formatted the Mac way on WebKit for Windows — open (fixed in core, not yet vendored)
+## 1. ~~Shortcuts formatted the Mac way on WebKit for Windows~~ — fixed in core, vendored 2026-12-01
 
 - **Where:** vendored core `src/lib/vendor/core/environment` — `detectOS()` read the user agent
   first. Playwright's WebKit on Windows reports a Mac UA (`Macintosh … Safari`) but
@@ -24,7 +24,9 @@ longer reproduce; #3 was the test (WebKit's Backspace = history back). #1 waits 
 - **Where it bites users:** any browser whose UA claims Mac on another OS (WebKit builds, UA
   spoofing): menu shortcuts read as Mac glyphs and `Mod+…` key bindings expect ⌘.
 - **Possible fix:** core 388aa47 checks `navigator.platform` before the UA; 2aa5627 adds the page
-  setting `window.components.os`. Arrives with the next vendored-core resync (CORE-SYNC.md).
+  setting `window.components.os`.
+- **Resolved 2026-12-01:** vendored-core resync to core 26f9709 (1.0.0 content) — the full suite passes in
+  Chromium, Firefox and WebKit (1668 tests).
 
 ## 2. ~~contract-parity fails to load on WebKit~~ — not a component bug
 

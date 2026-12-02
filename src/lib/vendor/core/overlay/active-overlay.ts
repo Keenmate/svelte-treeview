@@ -488,18 +488,18 @@ function broadcast(source: unknown, group: unknown, ancestors?: readonly unknown
 }
 
 /**
- * Register an overlay as a participant. `onDismiss` runs when another overlay in the
+ * Register an overlay as a participant. `dismissCallback` runs when another overlay in the
  * same `group` opens (or a dismiss is requested, or its parent overlay closes) — make it
  * idempotent (a closed overlay closing again should be a no-op). `group` scopes
  * coordination (default: ungrouped). Pass `getElement` so overlays opened from inside
  * this one become its children instead of dismissing it. Returns a handle to drive activation.
  */
 export function registerOverlay(
-  onDismiss: (reason: OverlayDismissReason) => void,
+  dismissCallback: (reason: OverlayDismissReason) => void,
   group?: unknown,
   opts: RegisterOverlayOptions = {},
 ): OverlayHandle {
-  const participant: Participant = { id: {}, group, dismiss: onDismiss };
+  const participant: Participant = { id: {}, group, dismiss: dismissCallback };
   participants.add(participant);
   ensureListening();
 
@@ -519,7 +519,7 @@ export function registerOverlay(
       openOverlays().set(participant.id, {
         getElement: opts.getElement,
         ancestors,
-        dismiss: onDismiss,
+        dismiss: dismissCallback,
         trigger: activateOpts?.trigger ?? null,
         ...(activateOpts?.returnFocusTo !== undefined ? { returnFocusTo: activateOpts.returnFocusTo } : {}),
         shouldCloseOnEscape: opts.shouldCloseOnEscape,

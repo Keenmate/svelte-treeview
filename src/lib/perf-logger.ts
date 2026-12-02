@@ -53,12 +53,12 @@ export function perfSummary(treeId: string, timings: Record<string, number>, tot
 
 /** Enable performance logging (core's perf lines log at `debug`). */
 export function enablePerfLogging(): void {
-	perfLogger.setLevel('debug', false);
+	perfLogger.setLevel('debug', { shouldPersist: false });
 }
 
 /** Disable performance logging. */
 export function disablePerfLogging(): void {
-	perfLogger.setLevel('silent', false);
+	perfLogger.setLevel('silent', { shouldPersist: false });
 }
 
 /**

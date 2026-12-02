@@ -39,6 +39,7 @@ import {
 import { tick, untrack } from 'svelte';
 import { uiLogger, dragLogger } from '../logger.js';
 import { perfStart, perfEnd } from '../perf-logger.js';
+import { createLabelsView, type LabelsView } from '../vendor/core/locale/labels.js';
 import { createTreeLabels, LABELS_TAG, resolveLabel, type TranslateCallback, type TreeLabels, type TreeLabelsInput } from './labels.js';
 import { observePageLocale } from '../vendor/core/locale/page-locale.js';
 import {
@@ -1801,6 +1802,12 @@ export class TreeEngine<T> {
 		() => this.translateCallback
 	);
 
+	/** The labels as core's render contexts hand them out (`text` / `html`) — the page loader hook's `ctx.labels`. */
+	get labelsView(): LabelsView<Record<string, string>> {
+		return (this.#labelsView ??= createLabelsView(this.#labels) as unknown as LabelsView<Record<string, string>>);
+	}
+	#labelsView: LabelsView<Record<string, string>> | null = null;
+
 	/**
 	 * The resolved UI string for `key`: `labels` → this tree's `translateCallback` → the page-wide
 	 * `window.components.locale.translateCallback` → `window.components.locale.labels['svelte-treeview.<key>']`
@@ -2484,7 +2491,7 @@ export class TreeEngine<T> {
 			shouldSetHeightVar: true,
 			// Collapse first, then drop the closing state — same flush, so a row never
 			// snaps back to full height before it unmounts.
-			doneCallback: () => {
+			afterExitCallback: () => {
 				apply();
 				cleanup();
 			}
@@ -2512,7 +2519,7 @@ export class TreeEngine<T> {
 		for (const entry of entries) {
 			if (!entry.targets.some(isRelated)) continue;
 			const isReExpand = paths != null && entry.targets.length === 1 && paths.includes(entry.targets[0]);
-			entry.handle.cancel(); // class + inert off; core's doneCallback never runs
+			entry.handle.cancel(); // class + inert off; core's afterExitCallback never runs
 			for (const t of entry.targets) if (this.#closingHandles.get(t) === entry) this.#closingHandles.delete(t);
 			if (isReExpand) isCancelled = true;
 			else entry.apply();
@@ -4261,7 +4268,7 @@ export class TreeEngine<T> {
 	/** Cancel current drag and reset all state. */
 	cancelDrag(): void {
 		dragLogger.debug('Drag cancelled via public API');
-		for (const drag of this.#pointerDrags) drag.cancel(); // core: cancelCallback → _handlePointerCancel
+		for (const drag of this.#pointerDrags) drag.cancel(); // core: onDragCancel → _handlePointerCancel
 		this._handlePointerCancel();
 	}
 
@@ -5923,7 +5930,7 @@ export class TreeEngine<T> {
 				this._startPointerDrag(node, press, x, y);
 				if (!this.touchDragState.isDragging) return false; // beforeDragStartCallback vetoed it
 			},
-			moveCallback: ({ target, x, y, event }) => {
+			onDragMove: ({ target, x, y, event }) => {
 				if (!this.touchDragState.isDragging) return; // a denied hold: nothing moves
 				if (event instanceof PointerEvent) this._lastPointerEvent = event;
 				const ghost = this.touchDragState.ghostElement;
@@ -5933,10 +5940,10 @@ export class TreeEngine<T> {
 				}
 				if (this._lastPointerEvent) this._updatePointerHover(target, this._lastPointerEvent);
 			},
-			dropCallback: ({ target, event }) => {
+			onDrop: ({ target, event }) => {
 				void this._handlePointerDrop(target, event as PointerEvent);
 			},
-			cancelCallback: () => this._handlePointerCancel()
+			onDragCancel: () => this._handlePointerCancel()
 		});
 		this.#pointerDrags.add(drag);
 		return () => {
@@ -6100,7 +6107,7 @@ export class TreeEngine<T> {
 		this.activeDropPosition = null;
 	}
 
-	/** The pointer was released over `dropEl` (core dropCallback; core has already let go of the gesture,
+	/** The pointer was released over `dropEl` (core onDrop; core has already let go of the gesture,
 	 *  so an async beforeDropCallback can't see a second release / Escape re-enter the drop). */
 	private async _handlePointerDrop(dropEl: Element | null, event: PointerEvent) {
 		const st = this.touchDragState;

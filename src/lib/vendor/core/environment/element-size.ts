@@ -15,8 +15,9 @@
  *
  * Semantics mirror the environment observable: fires once immediately with the
  * current box (unless `shouldFireImmediately: false`), then on box changes, throttled to
- * ~30 ms (leading + trailing) so a drag-resize reflows a bounded number of times
- * and never re-enters the `ResizeObserver` loop. Identical consecutive sizes are
+ * ~30 ms (leading + trailing) so a drag-resize reflows a bounded number of times; a
+ * listener that resizes its own element (a reflow changes the height) doesn't raise the
+ * `ResizeObserver` loop error (see `pauseFiredTargets`). Identical consecutive sizes are
  * deduped. SSR-safe: with no `ResizeObserver` it fires once (a `0×0` measure) and
  * returns a no-op unsubscribe. Zero runtime deps.
  */
@@ -109,21 +110,56 @@ function fire(sub: Subscription): void {
   const size = sub.pendingSize;
   if (!size) return;
   sub.lastFired = size;
+  if (isDelivering) firedDuringDelivery.add(sub.el);
   // A throwing listener is logged; the other subscriptions (and entries) still get their fire.
   runSafely(() => sub.listener(size, sub.el), SIZE_LOG);
 }
 
 const SIZE_LOG = { message: 'element size listener threw' } as const;
 
+/** `true` while {@link onResize} fans out (a listener running now runs inside the observer callback). */
+let isDelivering = false;
+/** Elements whose listener ran inside the observer callback — {@link pauseFiredTargets} takes them. */
+const firedDuringDelivery = new Set<Element>();
+
 /** The shared observer's callback — fan out each entry to its target's subscriptions. */
 function onResize(entries: ResizeObserverEntry[]): void {
-  for (const entry of entries) {
-    const subs = targets.get(entry.target);
-    if (!subs) continue;
-    const size = entrySize(entry);
-    // A listener may unsubscribe a later one mid-delivery: skip whoever is gone by then.
-    for (const sub of [...subs]) if (subs.has(sub)) dispatch(sub, size);
+  isDelivering = true;
+  try {
+    for (const entry of entries) {
+      const subs = targets.get(entry.target);
+      if (!subs) continue;
+      const size = entrySize(entry);
+      // A listener may unsubscribe a later one mid-delivery: skip whoever is gone by then.
+      for (const sub of [...subs]) if (subs.has(sub)) dispatch(sub, size);
+    }
+  } finally {
+    isDelivering = false;
   }
+  if (firedDuringDelivery.size > 0) pauseFiredTargets();
+}
+
+/**
+ * A listener that ran inside the observer callback (a leading-edge fire) may have resized its own element — a
+ * structural reflow changes the height. In the same rendering step the browser reports a change only for an
+ * element DEEPER than the ones it just delivered; anything else is held back and `window` gets a
+ * "ResizeObserver loop completed with undelivered notifications" error event (every engine; error monitors
+ * log it, WebKit surfaces it as a page error). So those elements sit out the rest of this step: unobserved
+ * now, observed again on the next frame, where the fresh observation reports the size they have then (the
+ * dedup drops it when it is the size just fired). The listener still ran before the paint.
+ */
+function pauseFiredTargets(): void {
+  const observer = ro;
+  const paused = [...firedDuringDelivery];
+  firedDuringDelivery.clear();
+  if (!observer) return;
+  for (const el of paused) if (targets.has(el)) observer.unobserve(el);
+  const resume = (): void => {
+    if (ro !== observer) return; // torn down meanwhile (a new observer observes its own targets)
+    for (const el of paused) if (targets.has(el)) observer.observe(el);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(resume);
+  else setTimeout(resume, 0);
 }
 
 function ensureObserver(): ResizeObserver | null {

@@ -1,55 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __resetEnvironment,
   classifyDevice,
-  configureBreakpoints,
+  __resetEnvironment,
   getEnvironment,
   observeEnvironment,
   observeViewport,
   TABLET_MIN_SHORT_SIDE,
   type EnvironmentSnapshot,
 } from './environment.js';
+import {
+  captureConsole,
+  cleanup,
+  resetPageState,
+  stubAnimationFrames,
+  stubMatchMedia,
+  stubViewport,
+  type AnimationFramesStub,
+  type ViewportStub,
+} from '../testing/index.js';
 
-// jsdom has no matchMedia and no layout — drive both with a controllable mock.
-type MediaState = Record<string, boolean>;
-
-function installMatchMedia(state: MediaState) {
-  const listeners = new Map<string, Set<() => void>>();
-  const mm = vi.fn((query: string) => ({
-    media: query,
-    get matches() {
-      return !!state[query];
-    },
-    onchange: null,
-    addEventListener: (_type: string, cb: () => void) => {
-      let set = listeners.get(query);
-      if (!set) listeners.set(query, (set = new Set()));
-      set.add(cb);
-    },
-    removeEventListener: (_type: string, cb: () => void) => listeners.get(query)?.delete(cb),
-    addListener: (cb: () => void) => {
-      let set = listeners.get(query);
-      if (!set) listeners.set(query, (set = new Set()));
-      set.add(cb);
-    },
-    removeListener: (cb: () => void) => listeners.get(query)?.delete(cb),
-    dispatchEvent: () => true,
-  }));
-  window.matchMedia = mm as unknown as typeof window.matchMedia;
-  return {
-    set(next: MediaState) {
-      Object.assign(state, next);
-    },
-    fire(query: string) {
-      listeners.get(query)?.forEach((cb) => cb());
-    },
-    mm,
-    activeQueries: () => listeners.size,
-  };
+/** The page settings (SPEC §12.9) — what an app writes. */
+function setBreakpoints(map: Record<string, number> | null): void {
+  window.components!.breakpoints = map;
 }
 
+// jsdom has no matchMedia and no layout — drive both with /testing's stubs.
+type MediaState = Record<string, boolean>;
+
+let viewport: ViewportStub;
+
+/** Resize the viewport (fires `resize` — harmless while nothing listens). */
 function setWidth(px: number): void {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: px });
+  viewport.set({ width: px });
 }
 
 /** Media state for a mouse-driven desktop at 1200px, landscape. */
@@ -71,19 +53,18 @@ const PHONE: MediaState = {
 };
 
 beforeEach(() => {
-  setWidth(1200);
+  viewport = stubViewport({ width: 1200, height: 768 });
 });
 
 afterEach(() => {
-  __resetEnvironment();
+  cleanup();
+  resetPageState();
   vi.unstubAllGlobals();
-  delete (window as { matchMedia?: unknown }).matchMedia;
-  setWidth(1024);
 });
 
 describe('capability detection', () => {
   it('reports a mouse desktop as fine-pointer, hoverable, not touch-primary', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const env = getEnvironment();
     expect(env.pointer).toBe('fine');
     expect(env.canHover).toBe(true);
@@ -93,7 +74,7 @@ describe('capability detection', () => {
   });
 
   it('flags a coarse + no-hover device as touch-primary', () => {
-    installMatchMedia({ ...PHONE });
+    stubMatchMedia({ ...PHONE });
     const env = getEnvironment();
     expect(env.pointer).toBe('coarse');
     expect(env.canHover).toBe(false);
@@ -103,14 +84,14 @@ describe('capability detection', () => {
 
   it('isTouchPrimary stays true on a WIDE (landscape) phone — capability beats width', () => {
     setWidth(1000); // wide enough to be "desktop" by width alone
-    installMatchMedia({ ...PHONE, '(orientation: portrait)': false });
+    stubMatchMedia({ ...PHONE, '(orientation: portrait)': false });
     const env = getEnvironment();
     expect(env.breakpoint).toBe('tablet'); // width says tablet…
     expect(env.isTouchPrimary).toBe(true); // …but capability still says touch-first
   });
 
   it('a touchscreen laptop (coarse available, but hover + fine primary) is NOT touch-primary', () => {
-    installMatchMedia({
+    stubMatchMedia({
       '(pointer: coarse)': false,
       '(pointer: fine)': true,
       '(any-pointer: coarse)': true,
@@ -125,22 +106,20 @@ describe('capability detection', () => {
 
 describe('breakpoints', () => {
   it('resolves the default buckets by width', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     setWidth(500);
     expect(getEnvironment().breakpoint).toBe('mobile');
-    __resetEnvironment();
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP }); // a fresh stub resets the environment snapshot
     setWidth(800);
     expect(getEnvironment().breakpoint).toBe('tablet');
-    __resetEnvironment();
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     setWidth(1600);
     expect(getEnvironment().breakpoint).toBe('desktop');
   });
 
   it('honors a custom breakpoint map', () => {
-    installMatchMedia({ ...DESKTOP });
-    configureBreakpoints({ compact: 480, wide: Infinity });
+    stubMatchMedia({ ...DESKTOP });
+    setBreakpoints({ compact: 480, wide: Infinity });
     setWidth(400);
     expect(getEnvironment().breakpoint).toBe('compact');
     setWidth(1000);
@@ -148,7 +127,7 @@ describe('breakpoints', () => {
   });
 
   it('defaults to the pure-css lines: mobile ≤ 768, tablet ≤ 1024', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     setWidth(768);
     expect(getEnvironment().breakpoint).toBe('mobile');
     setWidth(769);
@@ -167,7 +146,7 @@ describe('breakpoints', () => {
     it('reads --base-breakpoint-mobile / --base-breakpoint-tablet on the first snapshot', () => {
       root().setProperty('--base-breakpoint-mobile', '600px');
       root().setProperty('--base-breakpoint-tablet', ' 900px ');
-      installMatchMedia({ ...DESKTOP });
+      stubMatchMedia({ ...DESKTOP });
       setWidth(700);
       expect(getEnvironment().breakpoint).toBe('tablet');
       setWidth(950);
@@ -177,7 +156,7 @@ describe('breakpoints', () => {
     it('keeps the default for an absent or unparsable token', () => {
       root().setProperty('--base-breakpoint-mobile', '48em');
       root().setProperty('--base-breakpoint-tablet', '1200');
-      installMatchMedia({ ...DESKTOP });
+      stubMatchMedia({ ...DESKTOP });
       setWidth(700);
       expect(getEnvironment().breakpoint).toBe('mobile'); // 48em ignored → 768
       setWidth(1100);
@@ -185,7 +164,7 @@ describe('breakpoints', () => {
     });
 
     it('after the page has loaded: absent tokens settle on the defaults, a later change is not picked up', () => {
-      installMatchMedia({ ...DESKTOP });
+      stubMatchMedia({ ...DESKTOP });
       setWidth(700);
       expect(getEnvironment().breakpoint).toBe('mobile');
       root().setProperty('--base-breakpoint-mobile', '600px');
@@ -201,7 +180,7 @@ describe('breakpoints', () => {
       afterEach(() => readyState.mockRestore());
 
       it('keeps re-reading until the tokens are found', () => {
-        installMatchMedia({ ...DESKTOP });
+        stubMatchMedia({ ...DESKTOP });
         setWidth(700);
         expect(getEnvironment().breakpoint).toBe('mobile'); // no tokens yet → defaults
         root().setProperty('--base-breakpoint-mobile', '600px');
@@ -212,7 +191,7 @@ describe('breakpoints', () => {
       });
 
       it('takes a final read on load, notifies subscribers when the bucket moved, then stops', () => {
-        installMatchMedia({ ...DESKTOP });
+        stubMatchMedia({ ...DESKTOP });
         setWidth(700);
         const seen: string[] = [];
         const unsub = observeEnvironment((env) => seen.push(env.breakpoint));
@@ -221,14 +200,13 @@ describe('breakpoints', () => {
         window.dispatchEvent(new Event('load'));
         expect(seen).toEqual(['mobile', 'tablet']);
         root().setProperty('--base-breakpoint-mobile', '800px');
-        setWidth(701);
-        window.dispatchEvent(new Event('resize'));
+        setWidth(701); // fires resize
         expect(getEnvironment().breakpoint).toBe('tablet'); // locked after load
         unsub();
       });
 
       it('no tokens by load → the defaults, settled', () => {
-        installMatchMedia({ ...DESKTOP });
+        stubMatchMedia({ ...DESKTOP });
         setWidth(700);
         getEnvironment();
         readyState.mockReturnValue('complete');
@@ -238,10 +216,10 @@ describe('breakpoints', () => {
       });
     });
 
-    it('configureBreakpoints() wins over the tokens', () => {
+    it('setBreakpoints() wins over the tokens', () => {
       root().setProperty('--base-breakpoint-mobile', '600px');
-      configureBreakpoints({ mobile: 900, desktop: Infinity });
-      installMatchMedia({ ...DESKTOP });
+      stubMatchMedia({ ...DESKTOP }); // first: installing resets the environment, breakpoints included
+      setBreakpoints({ mobile: 900, desktop: Infinity });
       setWidth(700);
       expect(getEnvironment().breakpoint).toBe('mobile');
     });
@@ -250,19 +228,18 @@ describe('breakpoints', () => {
 
 describe('observeEnvironment', () => {
   it('fires immediately with the current snapshot, then on change', () => {
-    const media = installMatchMedia({ ...PHONE });
+    const media = stubMatchMedia({ ...PHONE });
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(env.orientation));
     expect(seen).toEqual(['portrait']); // immediate
 
-    media.set({ '(orientation: portrait)': false });
-    media.fire('(orientation: portrait)');
+    media.set('(orientation: portrait)', false);
     expect(seen).toEqual(['portrait', 'landscape']);
     unsub();
   });
 
   it('can opt out of the immediate fire', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const seen: unknown[] = [];
     const unsub = observeEnvironment((env) => seen.push(env), { shouldFireImmediately: false });
     expect(seen).toHaveLength(0);
@@ -270,7 +247,7 @@ describe('observeEnvironment', () => {
   });
 
   it('does not notify when nothing actually changed', () => {
-    const media = installMatchMedia({ ...DESKTOP });
+    const media = stubMatchMedia({ ...DESKTOP });
     const cb = vi.fn();
     const unsub = observeEnvironment(cb);
     cb.mockClear();
@@ -280,92 +257,101 @@ describe('observeEnvironment', () => {
   });
 
   it('a throwing listener is logged and the others still hear the change', () => {
-    const media = installMatchMedia({ ...PHONE });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const media = stubMatchMedia({ ...PHONE });
+    const error = captureConsole(['error']);
     const seen: string[] = [];
     const unsubBad = observeEnvironment(() => {
       throw new Error('boom');
     }, { shouldFireImmediately: false });
     const unsubGood = observeEnvironment((env) => seen.push(env.orientation), { shouldFireImmediately: false });
 
-    media.set({ '(orientation: portrait)': false });
-    expect(() => media.fire('(orientation: portrait)')).not.toThrow();
+    expect(() => media.set('(orientation: portrait)', false)).not.toThrow();
     expect(seen).toEqual(['landscape']);
-    expect(error.mock.calls.flat().join(' ')).toContain('environment listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('environment listener threw');
     unsubBad();
     unsubGood();
-    error.mockRestore();
   });
 
   it('detaches media listeners when the last subscriber leaves', () => {
-    const media = installMatchMedia({ ...DESKTOP });
+    const media = stubMatchMedia({ ...DESKTOP });
     const a = observeEnvironment(() => {});
     const b = observeEnvironment(() => {});
-    expect(media.activeQueries()).toBeGreaterThan(0);
+    expect(media.listenerCount()).toBeGreaterThan(0);
     a();
+    expect(media.listenerCount()).toBeGreaterThan(0); // b still subscribed
     b();
-    // After the last unsubscribe a fire reaches nobody (listeners removed).
-    const cb = vi.fn();
-    media.fire('(orientation: portrait)');
-    expect(cb).not.toHaveBeenCalled();
+    expect(media.listenerCount()).toBe(0); // the last unsubscribe removed every media listener
   });
 
   it('re-notifies subscribers when breakpoints are reconfigured', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     setWidth(800);
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(env.breakpoint));
     expect(seen).toEqual(['tablet']);
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     expect(seen).toEqual(['tablet', 'mobile']);
     unsub();
   });
 
-  it('configureBreakpoints() through another copy of core moves this copy too', async () => {
-    installMatchMedia({ ...DESKTOP });
+  it('window.components.breakpoints (owned by one copy of core) moves another copy too', async () => {
+    stubMatchMedia({ ...DESKTOP });
     setWidth(800);
-    const seen: string[] = [];
-    const unsub = observeEnvironment((env) => seen.push(env.breakpoint));
     vi.resetModules();
     const other = await import('./environment.js'); // a second module instance = another bundle
-    expect(other.configureBreakpoints).not.toBe(configureBreakpoints);
-    other.configureBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(other.getEnvironment).not.toBe(getEnvironment);
+    const seen: string[] = [];
+    const unsub = other.observeEnvironment((env) => seen.push(env.breakpoint));
+    setBreakpoints({ mobile: 900, desktop: Infinity }); // the accessor this copy published
     expect(seen).toEqual(['tablet', 'mobile']); // heard km-breakpoints-change
-    expect(getEnvironment().breakpoint).toBe('mobile');
+    expect(other.getEnvironment().breakpoint).toBe('mobile');
     unsub();
   });
 
-  it('a copy that subscribes later uses the page-wide table', async () => {
-    installMatchMedia({ ...DESKTOP });
+  it('window.components.breakpoints reads back the page map; null goes back to the defaults; junk warns and is ignored', () => {
+    stubMatchMedia({ ...DESKTOP });
     setWidth(800);
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(window.components!.breakpoints).toBeNull();
+    setBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(window.components!.breakpoints).toEqual({ mobile: 900, desktop: Infinity });
+    expect(getEnvironment().breakpoint).toBe('mobile');
+    const log = captureConsole(['warn']);
+    (window.components as Record<string, unknown>).breakpoints = { mobile: '900px' };
+    expect(log.lines().join(' ')).toContain('window.components.breakpoints');
+    log.restore();
+    expect(getEnvironment().breakpoint).toBe('mobile'); // kept
+    setBreakpoints(null);
+    expect(window.components!.breakpoints).toBeNull();
+    expect(getEnvironment().breakpoint).toBe('tablet');
+    expect(Object.keys(window.components!)).not.toContain('breakpoints'); // non-enumerable
+  });
+
+  it('a copy that subscribes later uses the page-wide table', async () => {
+    stubMatchMedia({ ...DESKTOP });
+    setWidth(800);
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     vi.resetModules();
     const other = await import('./environment.js');
     expect(other.getEnvironment().breakpoint).toBe('mobile');
   });
 
   it('re-resolves the cached breakpoint when only viewport subscribers are live', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     setWidth(800);
     const unsub = observeViewport(() => {});
     expect(getEnvironment().breakpoint).toBe('tablet');
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     expect(getEnvironment().breakpoint).toBe('mobile');
     unsub();
   });
 
   it('drops a resize frame queued before the last unsubscribe', () => {
-    installMatchMedia({ ...DESKTOP });
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-      frames[id - 1] = () => {};
-    });
+    stubMatchMedia({ ...DESKTOP });
+    const frames = stubAnimationFrames();
     const unsub = observeEnvironment(() => {});
-    setWidth(500);
-    window.dispatchEvent(new Event('resize')); // queues a recompute frame
+    setWidth(500); // resize queues a recompute frame
     unsub(); // last subscriber — listeners and cache released
-    frames.forEach((cb) => cb(0));
+    frames.flush();
     setWidth(1200);
     // A stale frame would have re-cached the 500px snapshot nobody observes.
     expect(getEnvironment().viewportWidth).toBe(1200);
@@ -375,24 +361,23 @@ describe('observeEnvironment', () => {
 describe('observeViewport (continuous, throttled)', () => {
   // Drive the rAF-coalesced resize handler synchronously, and the 30ms throttle
   // via fake timers, so both are deterministic in jsdom (which has no layout).
+  let frames: AnimationFramesStub;
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0);
-      return 0;
-    });
+    frames = stubAnimationFrames();
   });
   afterEach(() => {
+    frames.restore(); // before the fake timers go (the stub snapshot holds their rAF)
     vi.useRealTimers();
   });
 
   function fireResize(px: number): void {
-    setWidth(px);
-    window.dispatchEvent(new Event('resize'));
+    setWidth(px); // fires resize
+    frames.flush();
   }
 
   it('fires immediately, then on raw width change (leading edge)', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const seen: number[] = [];
     const unsub = observeViewport((env) => seen.push(env.viewportWidth));
     expect(seen).toEqual([1200]); // immediate
@@ -402,8 +387,8 @@ describe('observeViewport (continuous, throttled)', () => {
   });
 
   it('a throwing viewport listener is logged and the others still fire', () => {
-    installMatchMedia({ ...DESKTOP });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubMatchMedia({ ...DESKTOP });
+    const error = captureConsole(['error']);
     const seen: number[] = [];
     const unsubBad = observeViewport(() => {
       throw new Error('boom');
@@ -411,14 +396,13 @@ describe('observeViewport (continuous, throttled)', () => {
     const unsubGood = observeViewport((env) => seen.push(env.viewportWidth), { shouldFireImmediately: false });
     expect(() => fireResize(1100)).not.toThrow();
     expect(seen).toEqual([1100]);
-    expect(error.mock.calls.flat().join(' ')).toContain('environment listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('environment listener threw');
     unsubBad();
     unsubGood();
-    error.mockRestore();
   });
 
   it('throttles a resize burst to one leading + one trailing notify', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const seen: number[] = [];
     const unsub = observeViewport((env) => seen.push(env.viewportWidth), { shouldFireImmediately: false });
     fireResize(1100); // leading — fires now
@@ -431,7 +415,7 @@ describe('observeViewport (continuous, throttled)', () => {
   });
 
   it('does NOT wake environmentChanged subscribers on a pure width change', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const envSeen = vi.fn();
     const vpSeen = vi.fn();
     const dropEnv = observeEnvironment(envSeen, { shouldFireImmediately: false });
@@ -444,7 +428,7 @@ describe('observeViewport (continuous, throttled)', () => {
   });
 
   it('still wakes environmentChanged when a width change crosses a breakpoint', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(env.breakpoint), { shouldFireImmediately: false });
     fireResize(500); // desktop → mobile bucket
@@ -453,19 +437,17 @@ describe('observeViewport (continuous, throttled)', () => {
   });
 
   it('wakes environmentChanged when the device class flips inside one width bucket (foldable opening)', () => {
-    installMatchMedia({ ...PHONE });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
-    setWidth(390);
+    stubMatchMedia({ ...PHONE });
+    viewport.set({ width: 390, height: 844 });
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(`${env.breakpoint}/${classifyDevice(env)}`), { shouldFireImmediately: false });
     fireResize(720); // still the `mobile` width bucket, but the short side is now ≥ 600
     expect(seen).toEqual(['mobile/tablet']);
     unsub();
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
   });
 
   it('keeps the shared resize listener alive while either channel has a subscriber', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const vpSeen = vi.fn();
     const dropEnv = observeEnvironment(() => {}, { shouldFireImmediately: false });
     const dropVp = observeViewport(vpSeen, { shouldFireImmediately: false });
@@ -483,7 +465,7 @@ describe('OS detection (UA hint)', () => {
 
   it('reads Client Hints platform when present', () => {
     stubNavigator({ userAgentData: { platform: 'Windows' }, maxTouchPoints: 0, userAgent: '' });
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const env = getEnvironment();
     expect(env.os).toBe('windows');
     expect(env.isApple).toBe(false);
@@ -492,7 +474,7 @@ describe('OS detection (UA hint)', () => {
 
   it('treats a macOS Client Hint WITH touch as an iPad (masquerade correction)', () => {
     stubNavigator({ userAgentData: { platform: 'macOS' }, maxTouchPoints: 5, userAgent: '' });
-    installMatchMedia({ ...PHONE });
+    stubMatchMedia({ ...PHONE });
     const env = getEnvironment();
     expect(env.os).toBe('ios');
     expect(env.isApple).toBe(true);
@@ -500,14 +482,14 @@ describe('OS detection (UA hint)', () => {
 
   it('reports a real Mac (no touch) as macos', () => {
     stubNavigator({ userAgentData: { platform: 'macOS' }, maxTouchPoints: 0, userAgent: '' });
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     expect(getEnvironment().os).toBe('macos');
     expect(getEnvironment().isApple).toBe(true);
   });
 
   it('falls back to the UA string for iPhone', () => {
     stubNavigator({ maxTouchPoints: 5, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' });
-    installMatchMedia({ ...PHONE });
+    stubMatchMedia({ ...PHONE });
     const env = getEnvironment();
     expect(env.os).toBe('ios');
     expect(env.isApple).toBe(true);
@@ -515,7 +497,7 @@ describe('OS detection (UA hint)', () => {
 
   it('detects Android from the UA string', () => {
     stubNavigator({ maxTouchPoints: 5, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)' });
-    installMatchMedia({ ...PHONE });
+    stubMatchMedia({ ...PHONE });
     const env = getEnvironment();
     expect(env.os).toBe('android');
     expect(env.isAndroid).toBe(true);
@@ -527,8 +509,93 @@ describe('OS detection (UA hint)', () => {
       maxTouchPoints: 5,
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
     });
-    installMatchMedia({ ...PHONE });
+    stubMatchMedia({ ...PHONE });
     expect(getEnvironment().os).toBe('ios');
+  });
+
+  it('reads navigator.platform before the UA: WebKit on Windows (Mac UA, Win32 platform) is windows', () => {
+    stubNavigator({
+      maxTouchPoints: 0,
+      platform: 'Win32',
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    });
+    stubMatchMedia({ ...DESKTOP });
+    expect(getEnvironment().os).toBe('windows');
+    expect(getEnvironment().isApple).toBe(false);
+  });
+
+  it('a Linux platform with an Android UA is android; MacIntel with touch is an iPad', () => {
+    stubNavigator({ maxTouchPoints: 5, platform: 'Linux armv8l', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)' });
+    stubMatchMedia({ ...PHONE });
+    expect(getEnvironment().os).toBe('android');
+    __resetEnvironment();
+    stubNavigator({ maxTouchPoints: 5, platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' });
+    expect(getEnvironment().os).toBe('ios');
+    __resetEnvironment();
+    stubNavigator({ maxTouchPoints: 0, platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' });
+    expect(getEnvironment().os).toBe('linux');
+  });
+});
+
+describe('window.components.os', () => {
+  const setOS = (os: unknown): void => {
+    (window.components as Record<string, unknown>).os = os;
+  };
+
+  it('overrides detection page-wide; auto / null go back to detection; junk warns and is ignored', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    expect(window.components!.os).toBe('auto');
+    setOS('macos');
+    expect(window.components!.os).toBe('macos');
+    expect(getEnvironment()).toMatchObject({ os: 'macos', isApple: true, isAndroid: false });
+    const log = captureConsole(['warn']);
+    setOS('mac');
+    expect(log.lines().join(' ')).toContain('window.components.os');
+    log.restore();
+    expect(getEnvironment().os).toBe('macos'); // kept
+    setOS('auto');
+    expect(getEnvironment()).toMatchObject({ os: 'windows', isApple: false });
+    setOS('android');
+    setOS(null);
+    expect(window.components!.os).toBe('auto');
+    expect(getEnvironment().os).toBe('windows');
+  });
+
+  it('a value the page set before core published the accessor is adopted', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    const components = window.components as Record<string, unknown>;
+    delete components.os; // as if core hadn't loaded yet
+    components.os = 'ios';
+    expect(getEnvironment()).toMatchObject({ os: 'ios', isApple: true }); // the snapshot publishes + adopts
+    expect(Object.getOwnPropertyDescriptor(components, 'os')?.get).toBeTypeOf('function');
+  });
+
+  it('re-notifies discrete subscribers when the OS changes, not when it stays', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    const seen = vi.fn();
+    const drop = observeEnvironment(seen, { shouldFireImmediately: false });
+    setOS('windows');
+    expect(seen).not.toHaveBeenCalled();
+    setOS('ios');
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0]![0]).toMatchObject({ os: 'ios', isApple: true });
+    drop();
+  });
+
+  it('moves another copy of core too', async () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    vi.resetModules();
+    const other = await import('./environment.js');
+    const seen = vi.fn();
+    const drop = other.observeEnvironment(seen, { shouldFireImmediately: false });
+    setOS('macos'); // the accessor this copy published
+    expect(other.getEnvironment().isApple).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1); // heard km-os-change
+    drop();
   });
 });
 
@@ -604,7 +671,7 @@ describe('classifyDevice', () => {
 
 describe('screenShortSide in the snapshot', () => {
   it('is read from screen and left out when the browser reports none', () => {
-    installMatchMedia({ ...DESKTOP });
+    stubMatchMedia({ ...DESKTOP });
     const width = vi.spyOn(screen, 'width', 'get').mockReturnValue(1280);
     const height = vi.spyOn(screen, 'height', 'get').mockReturnValue(800);
     expect(getEnvironment().screenShortSide).toBe(800);

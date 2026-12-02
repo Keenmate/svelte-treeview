@@ -19,7 +19,7 @@
  *
  * **Resolution, highest first** (per-instance `data-theme` forcing is pure CSS
  * in the component and sits above all of this):
- *   1. {@link setThemeMode} `'dark' | 'light'` — forced globally; observers pause.
+ *   1. `window.components.theme = 'dark' | 'light'` — forced globally; observers pause.
  *   2. The subscriber's `theme-source` element, when it carries a signal.
  *   3. The page: `<html>`, then `<body>`.
  *   4. `null` — nothing to mirror; the inherited `color-scheme` applies.
@@ -33,6 +33,7 @@ import { sharedState } from '../global/shared-state.js';
 import { deepParent } from '../dom/composed-tree.js';
 import { coreLog } from '../logging/element-logger.js';
 import { once } from '../dom/once.js';
+import { publishPageSetting } from '../global/page-setting.js';
 
 /** A concrete color scheme. */
 export type ColorScheme = 'dark' | 'light';
@@ -336,20 +337,16 @@ function reconcileClosest(): void {
 
 // ── public API ─────────────────────────────────────────────────────────────
 
-/** The current global theme mode (`'auto'` unless {@link setThemeMode} forced one). */
-export function getThemeMode(): ThemeMode {
-  return state().mode;
-}
-
 /**
- * Force every component on the page to `'dark'` or `'light'`, or return to
- * detection with `'auto'`. While forced, the observers pause (nothing needs
- * detecting); `'auto'` re-detects once and resumes. A per-instance
- * `data-theme` on a component still wins (component CSS).
+ * The setter behind `window.components.theme`: force every component on the page to `'dark'` or
+ * `'light'`, or return to detection with `'auto'` (`null` = `'auto'`). While forced, the observers
+ * pause (nothing needs detecting); `'auto'` re-detects once and resumes. A per-instance `data-theme`
+ * on a component still wins (component CSS).
  */
-export function setThemeMode(mode: ThemeMode): void {
+function setPageTheme(value: unknown): void {
+  const mode = value ?? 'auto';
   if (mode !== 'auto' && mode !== 'dark' && mode !== 'light') {
-    coreLog(null, 'INIT', 'THEME').warn(`setThemeMode: unknown mode "${String(mode)}"; expected 'dark', 'light' or 'auto'`);
+    coreLog(null, 'INIT', 'THEME').warn(`window.components.theme: unknown mode "${String(mode)}"; expected 'dark', 'light' or 'auto' — ignored`);
     return;
   }
   const s = state();
@@ -367,6 +364,16 @@ export function setThemeMode(mode: ThemeMode): void {
   }
   for (const sub of dependents(s.page)) deliver(sub);
 }
+
+/**
+ * Publish `window.components.theme` (`'auto' | 'dark' | 'light'`, non-enumerable accessor, SPEC
+ * §12.10). A value the page assigned before core loaded is adopted. Idempotent; SSR-safe.
+ */
+export function publishThemeSetting(): void {
+  publishPageSetting('theme', { get: () => state().mode, set: setPageTheme });
+}
+
+publishThemeSetting();
 
 /**
  * The effective scheme for `host` right now: forced mode, else its

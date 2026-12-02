@@ -336,7 +336,7 @@ export function createTooltip(opts: TooltipOptions): TooltipHandle {
     stopScrollWatch = watchScrollClose({
       reference: target,
       isInside: (event) => event.composedPath().includes(element), // the tooltip's own content scrolling
-      scrollCallback: () => {
+      closeCallback: () => {
         if (visible && !isFocusShown) hide();
       },
     });
@@ -458,7 +458,7 @@ export function createTooltip(opts: TooltipOptions): TooltipHandle {
         ...(opts.arrow ? { arrow: { element: opts.arrow } } : {}),
         ...(opts.shouldUseFixedContainingBlock ? { shouldUseFixedContainingBlock: true } : {}),
         // The final placement after flip / shift, for direction-aware component CSS (arrow, motion).
-        placedCallback: (resolved) => element.setAttribute('data-placement', resolved),
+        onPlaced: (resolved) => element.setAttribute('data-placement', resolved),
         // A target removed from the page while its tooltip shows (a re-rendered row) takes the
         // tooltip with it at once, instead of leaving it mounted with positioning running.
         beforeComputeCallback: () => {

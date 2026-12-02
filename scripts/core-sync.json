@@ -6,7 +6,7 @@
 			"name": "logging",
 			"description": "Core logger (SPEC §12.1 / §12.3): createLoggers, page-wide window.components.logging, perf logger.",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/logging/log-core.ts",
@@ -42,7 +42,7 @@
 			"name": "environment",
 			"description": "Theme context (SPEC §12.10), viewport / device / breakpoints, element size, motion level (SPEC §12.16).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/environment/theme.ts",
@@ -66,7 +66,7 @@
 			"name": "helpers",
 			"description": "dom / global helpers the vendored modules import; animate-out = row animation (docs/PLAN-row-animation.md).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/global/shared-state.ts",
@@ -106,7 +106,7 @@
 			"name": "controller-facade",
 			"description": "The public controller (SPEC §12.34): createControllerFacade builds the frozen `controller` every ctx carries over the TreeEngine (core/tree-controller.ts) — same as web-treeview's TreeViewController.",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/element/controller-facade.ts",
@@ -118,7 +118,7 @@
 			"name": "pointer-drag",
 			"description": "Drag and drop (SPEC §12.28): core createPointerDrag drives the tree's ONE pointer drag (mouse / pen / touch — threshold, long press, scroll lock, hit test through shadow roots, auto-scroll, Escape, the swallowed trailing click) via TreeEngine.attachPointerDrag; same as web-treeview's renderer. scroll-container + ghost-click are its imports; scroll-container also backs scrollToPath({ containerScroll }) (was a hand-rolled findScrollableAncestor).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/dom/pointer-drag.ts",
@@ -138,7 +138,7 @@
 			"name": "a11y",
 			"description": "ARIA tree (REVIEW B22, same as web-treeview's renderer): createActiveDescendant (SPEC §12.25, ARIA-only — the focused role=\"tree\" .stv__container owns aria-activedescendant, the tree keeps its own keys) + announce() (SPEC §12.23, the page's one polite live region: search results, drop outcome, refused drop). create-id is active-descendant's import. Identical since the core rc26 re-sync (2026-11-24) — the callSafely/runSafely edit is gone.",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/a11y/active-descendant.ts",
@@ -158,7 +158,7 @@
 			"name": "locale",
 			"description": "Labels + page-wide locale (SPEC §12.24): flat <elementType>.<name> keys; createLabels = labels prop → the tree's translateCallback → window.components.locale.translateCallback → the flat page dictionary labels['svelte-treeview.<key>'] → English. src/lib/core/labels.ts is the seam.",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/locale/labels.ts",
@@ -186,7 +186,7 @@
 			"name": "icons",
 			"description": "Icons (SPEC §12.33): renderIcon + ICON_CSS — node icons (TreeEngine.renderNodeIconHtml) and context-menu item icons: markup → built-in name → the tree's renderIconCallback → window.components.renderIconCallback → icon-font <i class=\"stv__icon …\"> → text. The `component` option (core 7e87b5f) names the tree, whose host is a <div>.",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/dom/render-icon.ts",
@@ -198,7 +198,7 @@
 			"name": "search",
 			"description": "Search folding (SPEC §12.11): normalizeSearchText is the FlexSearch `normalize` step of the built-in index (src/lib/ltree/flex.ts) — lowercase, diacritics stripped, ł → l, ß → ss, æ → ae; the same folding as web-treeview / web-multiselect (REVIEW §4).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/search/normalize.ts",
@@ -214,7 +214,7 @@
 			"name": "virtual window",
 			"description": "Virtual scroll range math (SPEC §12.26): computeVirtualRange drives TreeEngine.vsRange (rows in view + virtualScrollOverscan, clamped) — the same math as web-treeview (REVIEW §4). Only the pure function is used; createVirtualWindow is not (Svelte renders the window).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/dom/virtual-window.ts",
@@ -226,7 +226,7 @@
 			"name": "css values",
 			"description": "Reading CSS tokens (REVIEW §4): readCssDurationMs (is --stv-row-animation-duration above 0s → row animation on) and readScrollBehavior (--stv-scroll-behavior → scrollToPath's default behavior).",
 			"mode": "identical",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/dom/css-values.ts",
@@ -238,7 +238,7 @@
 			"name": "selection",
 			"description": "Selection model (SPEC §12.27): createSelection owns the UI selection (selectedPaths), the Shift-range anchor (selectionAnchor) and the click / Ctrl / Shift / Ctrl+Shift rules — TreeEngine.#selection, keys = paths in rangeSelectionMode order (_selectionOrder), isSelectable = the node's; the engine mirrors it into selectedPaths + the isSelected flags (_reconcileSelection). Same as web-treeview (REVIEW §4).",
 			"mode": "identical",
-			"baseline": "a23b258",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/selection/selection.ts",
@@ -251,11 +251,52 @@
 			]
 		},
 		{
+			"name": "testing",
+			"description": "Core /testing (SPEC §12.7, rulebook C-TE-16): captureConsole / cleanup / resetPageState / stub* for the vendored tests and the package's own unit tests — the same helpers as core's suites.",
+			"mode": "identical",
+			"baseline": "26f9709",
+			"files": [
+				[
+					"src/testing/console.ts",
+					"src/lib/vendor/core/testing/console.ts"
+				],
+				[
+					"src/testing/registry.ts",
+					"src/lib/vendor/core/testing/registry.ts"
+				],
+				[
+					"src/testing/fixtures.ts",
+					"src/lib/vendor/core/testing/fixtures.ts"
+				],
+				[
+					"src/testing/stubs.ts",
+					"src/lib/vendor/core/testing/stubs.ts"
+				]
+			]
+		},
+		{
+			"name": "testing (adapted)",
+			"description": "Core /testing entry points cut to what this package vendors.",
+			"mode": "adapted",
+			"note": "index.ts exports no mount / uniqueTag / listen / runConverter (BlissElement / core inputs). page-state.ts resets only the vendored modules (no custom styles, responsive, loader hook, state store, page drag, actions, open menus, per-tag settings) and drops the coverage table core's page-state.test scans. Test-only — library code never imports it.",
+			"baseline": "26f9709",
+			"files": [
+				[
+					"src/testing/index.ts",
+					"src/lib/vendor/core/testing/index.ts"
+				],
+				[
+					"src/testing/page-state.ts",
+					"src/lib/vendor/core/testing/page-state.ts"
+				]
+			]
+		},
+		{
 			"name": "vendored tests",
 			"description": "Core's unit tests for the vendored modules.",
 			"mode": "adapted",
-			"note": "Run under jsdom like core's own suite (vitest.config.ts project `jsdom`; the repo default is happy-dom) — no docblock since 2026-12-01; theme.test.ts also drops the BlissElement cases. motion.test.ts is NOT vendored (needs BlissElement) — e2e/motion-level.spec.ts covers motion. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) (theme.test / render-icon.test keep their trimmed local copies — they test unchanged behaviour without BlissElement).",
-			"baseline": "c2f5f83",
+			"note": "Run under jsdom like core's own suite (vitest.config.ts project `jsdom`; the repo default is happy-dom) — no docblock since 2026-12-01; theme.test.ts also drops the BlissElement cases. motion.test.ts is NOT vendored (needs BlissElement) — e2e/motion-level.spec.ts covers motion. Re-synced 2026-12-01 to core 26f9709 (1.0.0 content): the tests use the vendored core /testing (captureConsole, cleanup, resetPageState) like core's; theme.test / render-icon.test are core's minus their BlissElement blocks.",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/logging/create-loggers.test.ts",
@@ -303,8 +344,8 @@
 			"name": "actions",
 			"description": "Clickable-item model + activation runner behind the context menu (src/lib/core/menu.ts).",
 			"mode": "adapted",
-			"note": "coreLog(source,'UI',…) → the tree's uiLogger; ComponentContext = { controller } (no host element); resolve.test.ts: console spies → uiLogger, jsdom docblock. See src/lib/vendor/actions/README.md. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) + c2f5f83: getMenuChildren → loadMenuChildren (public export renamed too); cf20659: runAction option emitAction → dispatchAction.",
-			"baseline": "cf20659",
+			"note": "coreLog(source,'UI',…) → the tree's uiLogger; ComponentContext = { controller } (no host element); resolve.test.ts: core's as is (captureConsole sees uiLogger through the vendored log sink), /testing import path ../core/testing. See src/lib/vendor/actions/README.md. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) + c2f5f83: getMenuChildren → loadMenuChildren (public export renamed too); cf20659: runAction option emitAction → dispatchAction.",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/actions/types.ts",
@@ -329,7 +370,7 @@
 			"description": "Keyboard shortcut parse / match (SPEC §12.12) + isTypingTarget — context-menu item shortcuts and the tree keydown guard.",
 			"mode": "adapted",
 			"note": "Only the environment import path differs (../core/environment/environment.js). Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) (shortcutKeycaps → getShortcutKeycaps, isEnabled(event)).",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/actions/shortcut.ts",
@@ -341,7 +382,7 @@
 			"name": "positioning",
 			"description": "Tooltip + popover (SPEC §12.2): use:tooltip (src/lib/actions/tooltip.ts) is a thin Svelte action over core createTooltip (node tooltips — exit fade, hide on scroll, Escape, modal-dialog mount); the nodeTitleOverflow='info' full-label reveal is core createPopover (Escape / outside press via the overlay tree, close on a scroll that moves the row). Same as web-treeview's renderer. overlay-container is their import; anchor / scroll-close / active-overlay are in 'menu helpers'.",
 			"mode": "identical",
-			"baseline": "a23b258",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/positioning/tooltip.ts",
@@ -362,7 +403,7 @@
 			"description": "core/loader.ts reads the page-wide loader hook core's renderLoader() publishes (SPEC §12.14).",
 			"mode": "mirror",
 			"note": "Reviewed 2026-11-24 (core rc26: RenderLoaderCallback → RenderLoadingCallback type name only): reads renderLoadingCallback (+ the pre-rc19 renderLoaderCallback), default .stv__loader. The loadingPlaceholder snippet stays first and never needs window.components.",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/dom/render-loader.ts",
@@ -375,7 +416,7 @@
 			"description": "global-api.ts publishes window.components['svelte-treeview'] in core registerComponent()'s shape (SPEC §12.3).",
 			"mode": "mirror",
 			"note": "Reviewed 2026-11-24 (core rc26): publishPageLogging / PageLoggingControls renames; publishIconHook also publishes window.components.icons (the page-wide icon map — typed on Window). register also publishes window.components.renderIconCallback (publishIconHook) and window.components.locale / .security (publishLocaleHooks).",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/global/register-component.ts",
@@ -392,7 +433,7 @@
 			"description": "Context menu = core openMenu() (SPEC §12.13): rendering, submenus (lazy too), positioning, dismiss, the WAI-ARIA keyboard, the phone sheet / drawer (menuPresentation / menuSide). Tree.svelte opens it; a contextMenu snippet fills its custom-menu element.",
 			"mode": "adapted",
 			"note": "Only the /actions import paths differ (../../actions/ — svelte's adapted copy). menu/inputs.ts is NOT vendored (BlissElement input rows): Tree.svelte has menuPresentation / menuSide props instead. Re-synced 2026-11-24 to core c2f5f83 (rc26 + D-NC-30 verbs) (closeCallback; the phone sheet is a modal session). Vendored 2026-11-21 (was a hand-written Svelte mirror, baseline e6a0771).",
-			"baseline": "c2f5f83",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/menu/open-menu.ts",
@@ -408,7 +449,7 @@
 			"name": "menu helpers",
 			"description": "What core openMenu() imports: its stylesheet, overlay (one-open-at-a-time, sheet session / chrome, scroll lock, keyboard inset, phone Back), positioning (anchor, scroll close, containing block, theme inherit), dom (active element, direction). Since core rc26: overlay/modal-session (the phone sheet is modal) + its dom/focus-trap and dom/z-index.",
 			"mode": "identical",
-			"baseline": "a23b258",
+			"baseline": "26f9709",
 			"files": [
 				[
 					"src/menu/styles.ts",
@@ -481,6 +522,10 @@
 				[
 					"src/dom/z-index.ts",
 					"src/lib/vendor/core/dom/z-index.ts"
+				],
+				[
+					"src/dom/focus-style.ts",
+					"src/lib/vendor/core/dom/focus-style.ts"
 				]
 			]
 		}

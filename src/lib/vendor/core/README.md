@@ -13,10 +13,10 @@ last synced against is listed in [`scripts/core-sync.json`](../../../../scripts/
   SPEC §12.1 / §12.3.
 - `environment/theme.ts` — theme context (SPEC §12.10): the page / `theme-source` /
   `'closest'` dark-light signal, detected once per watched element and shared by every
-  KeenMate component on the page; `setThemeMode()` forces it.
+  Keenmate component on the page; the page setting `window.components.theme` forces it.
 - `environment/environment.ts` — viewport / device: one ref-counted `matchMedia` + `resize`
   observable (`observeEnvironment` = discrete flips, `observeViewport` = continuous size),
-  `classifyDevice()` (capability, not width), page-wide breakpoints (`configureBreakpoints`,
+  `classifyDevice()` (capability, not width), page-wide breakpoints (`window.components.breakpoints`,
   `--base-breakpoint-*`, shared on `globalThis` + the `km-breakpoints-change` event).
 - `environment/element-size.ts` — one element's border-box through a shared `ResizeObserver`
   (`observeElementSize`) — the container signal behind `bind:containerSize` / the render context.
@@ -49,7 +49,7 @@ Kept byte-for-byte so a later switch to a shared package is a move, not a rewrit
 page-wide state sits on `globalThis[Symbol.for('@keenmate/web-components-core…')]`, so this
 copy SHARES the logging switch, theme detection, breakpoints and motion level with every web-*
 component on the same page (that's the point — one `window.components.logging.enableLogging()`,
-one `setThemeMode()`, one `configureBreakpoints()`).
+one `window.components.theme`, one `window.components.breakpoints`). `testing/` is core's `/testing` for the unit tests only (not shipped).
 
 Tests: core's `*.test.ts` for these modules, run under jsdom like core's own suite (the `jsdom`
 project in vitest.config.ts; this repo's default is happy-dom). `theme.test.ts` drops core's trailing `BlissElement` block and

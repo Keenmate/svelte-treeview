@@ -224,11 +224,11 @@ export function anchor(
         middleware = buildMiddleware(opts, false, sizes, defaultOffset);
       }
       // Each callback is isolated: one that throws is logged and the others still run.
-      const { placedCallback, computedCallback, driftCallback } = opts;
-      if (placedCallback) runSafely(() => placedCallback(resolved), { source: floating, message: 'anchor placedCallback threw' });
+      const { onPlaced, computedCallback, onPositionDrift } = opts;
+      if (onPlaced) runSafely(() => onPlaced(resolved), { source: floating, message: 'anchor onPlaced threw' });
       if (computedCallback) runSafely(() => computedCallback({ x, y, placement: resolved }), { source: floating, message: 'anchor computedCallback threw' });
       // Drift is a `position: fixed` diagnosis — an absolute panel is MEANT to sit in its offset parent.
-      if (driftCallback && reference instanceof Element && strategy === 'fixed') {
+      if (onPositionDrift && reference instanceof Element && strategy === 'fixed') {
         // Measure against the frame x / y were computed in: the effective platform's offset
         // parent (the fixed-CB parent with the sugar, a custom platform's answer, else
         // floating-ui's own, which already accounts for a transformed ancestor — measuring
@@ -238,7 +238,7 @@ export function anchor(
           if (isDestroyed) return;
           const frame = offsetParent instanceof Element ? offsetParent : window;
           const drift = detectFixedDrift({ panel: floating, reference, expectedX: x, expectedY: y, offsetParent: frame });
-          if (drift) runSafely(() => driftCallback(drift), { source: floating, message: 'anchor driftCallback threw' });
+          if (drift) runSafely(() => onPositionDrift(drift), { source: floating, message: 'anchor onPositionDrift threw' });
         };
         const frameSource = effectivePlatform ?? floatingUiPlatform;
         const offsetParent: unknown = frameSource.getOffsetParent ? frameSource.getOffsetParent(floating) : window;

@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { resolveLabel, createTreeLabels, DEFAULT_LABELS } from './labels.js';
 import { observePageLocale } from '../vendor/core/locale/page-locale.js';
+import { captureConsole } from '../vendor/core/testing/index.js';
 
 type PageComponents = { locale?: unknown; security?: unknown };
 const components = () => (window as unknown as { components: PageComponents }).components;
@@ -56,11 +57,12 @@ describe('labels — page-wide window.components.locale', () => {
 		expect(labels.text('messages.noData')).toBe('own');
 		expect(labels.text('messages.noResults', { n: 3 })).toBe('svelte-treeview|svelte-treeview.messages.noResults|No results found|3');
 		expect(labels.text('messages.dropHere', { n: 3 })).toBe('Prop 3'); // a prop key never goes to a callback
-		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const error = captureConsole(['error']);
 		own = () => { throw new Error('boom'); };
 		components().locale = { translateCallback: () => 42 };
 		expect(labels.text('messages.noData')).toBe('No data');
-		error.mockRestore();
+		expect(error.lines().length).toBeGreaterThan(0); // the throwing / non-string callbacks are logged
+		error.restore();
 	});
 
 	it('notifies observers when the page-wide object is replaced', () => {

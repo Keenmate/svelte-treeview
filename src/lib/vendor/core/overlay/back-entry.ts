@@ -57,11 +57,11 @@ function resumeScrollRestoration(s: BackEntryState): void {
 }
 
 /**
- * Hold the history entry for an open sheet: `onBack` runs when the user presses Back (the
- * entry is gone by then). Call it again from `onBack` to re-arm the entry (one submenu level
+ * Hold the history entry for an open sheet: `backCallback` runs when the user presses Back (the
+ * entry is gone by then). Call it again from `backCallback` to re-arm the entry (one submenu level
  * up, the sheet stays open). Returns the release (idempotent).
  */
-export function claimBackEntry(onBack: () => void): () => void {
+export function claimBackEntry(backCallback: () => void): () => void {
   if (typeof window === 'undefined' || typeof history === 'undefined') return () => {};
   const s = state();
   if (s.pendingBack !== null) {
@@ -73,7 +73,7 @@ export function claimBackEntry(onBack: () => void): () => void {
     history.pushState({ kmBackEntry: true }, '');
     s.isPushed = true;
   }
-  s.onBack = onBack;
+  s.onBack = backCallback; // the shared field keeps its name: older copies of core read it
   detach(s);
   const listener = (): void => {
     // Our entry is gone (Back): run the handler without popping again.
@@ -90,7 +90,7 @@ export function claimBackEntry(onBack: () => void): () => void {
   return () => {
     if (isReleased) return;
     isReleased = true;
-    if (s.onBack !== onBack) return; // re-claimed by a newer sheet, or Back already ran
+    if (s.onBack !== backCallback) return; // re-claimed by a newer sheet, or Back already ran
     s.onBack = null;
     detach(s);
     if (!s.isPushed || s.pendingBack !== null) return;
@@ -103,4 +103,16 @@ export function claimBackEntry(onBack: () => void): () => void {
       history.back();
     }, 0);
   };
+}
+
+/** @internal Test hook (`resetPageState`): drop the held entry without `history.back()`; the page's scroll restoration comes back. */
+export function __resetBackEntry(): void {
+  const s = state();
+  if (s.pendingBack !== null) clearTimeout(s.pendingBack);
+  s.pendingBack = null;
+  if (typeof window !== 'undefined') detach(s);
+  s.isPushed = false;
+  s.onBack = null;
+  if (s.savedRestoration !== null && typeof history !== 'undefined') history.scrollRestoration = s.savedRestoration;
+  s.savedRestoration = null;
 }

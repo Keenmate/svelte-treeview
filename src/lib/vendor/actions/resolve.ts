@@ -175,7 +175,7 @@ export function readActionDataset(el: HTMLElement | null | undefined): Record<st
  * block the same item shared by another instance.
  */
 const NO_HOST = {};
-const busy = new WeakMap<object, Set<unknown>>();
+let busy = new WeakMap<object, Set<unknown>>();
 /** Running count per item key across every host — what `isActionBusy(item)` (no host) answers. */
 const busyAnywhere = new Map<unknown, number>();
 
@@ -278,4 +278,10 @@ export async function runAction<Ctx, A extends string>(opts: RunActionOptions<Ct
     if (previousBusy === null) trigger?.removeAttribute('aria-busy');
     else trigger?.setAttribute('aria-busy', previousBusy);
   }
+}
+
+/** @internal Test hook (`resetPageState`): forget every running activation (a test that left one pending). */
+export function __resetActions(): void {
+  busy = new WeakMap();
+  busyAnywhere.clear();
 }

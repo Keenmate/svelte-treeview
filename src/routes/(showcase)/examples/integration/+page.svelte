@@ -8,9 +8,6 @@
 	import Tree from '$lib/components/Tree.svelte';
 	import type { LTreeNode } from '$lib/ltree/types.js';
 	import {
-		setThemeMode,
-		getThemeMode,
-		configureBreakpoints,
 		observeEnvironment,
 		MOTION_VALUES,
 		type Motion,
@@ -38,6 +35,8 @@
 
 	type Components = Record<string, unknown> & {
 		motion?: Motion;
+		theme?: 'auto' | 'light' | 'dark';
+		breakpoints?: Record<string, number> | null;
 		locale?: PageLocale | null;
 		renderLoadingCallback?: unknown;
 		logging?: { enableLogging(level?: string): void; disableLogging(): void; resetLogging(): void; getCategories(): string[] };
@@ -85,8 +84,8 @@
 	let themeReadout = $state({ tree: '—', multiselect: '—' });
 
 	async function applyThemeMode(mode: ThemeMode) {
-		setThemeMode(mode);
-		themeMode = getThemeMode() as ThemeMode;
+		components().theme = mode;
+		themeMode = components().theme as ThemeMode;
 		await tick();
 		requestAnimationFrame(readTheme);
 	}
@@ -136,7 +135,7 @@
 
 	function applyBreakpoints(preset: BreakpointPreset) {
 		breakpointPreset = preset;
-		configureBreakpoints({ ...BREAKPOINT_PRESETS[preset] });
+		components().breakpoints = { ...BREAKPOINT_PRESETS[preset] };
 	}
 
 	// ── IG04 · loader hook ──────────────────────────────────────────────────
@@ -274,10 +273,10 @@
 			// Put every page-wide switch back — they outlive this page otherwise.
 			stopEnvironment();
 			document.removeEventListener('km-breakpoints-change', onBreakpointsChange);
-			setThemeMode('auto');
+			components().theme = 'auto';
 			components().motion = 'auto';
 			components().renderLoadingCallback = undefined;
-			configureBreakpoints({ ...BREAKPOINT_PRESETS.defaults });
+			components().breakpoints = null;
 			components().logging?.resetLogging();
 			components().locale = null;
 		};
@@ -305,12 +304,12 @@
 
 <!-- IG01 · Theme mode -->
 <div class="card">
-	<h2>IG01 · Theme mode — <code>setThemeMode()</code></h2>
+	<h2>IG01 · Theme mode — <code>window.components.theme</code></h2>
 	<p class="description">
 		Each component detects the page's dark / light signal (here the kit's
-		<code>&lt;html data-theme&gt;</code> — flip it with the header switch). <code>setThemeMode()</code>
+		<code>&lt;html data-theme&gt;</code> — flip it with the header switch). The page setting <code>window.components.theme</code>
 		forces every component at once, over whatever the page says; <code>'auto'</code> goes back to
-		detection. Call it from either library — it's the same state.
+		detection. Every copy of core reads the same state.
 	</p>
 	<div class="controls">
 		{#each ['auto', 'light', 'dark'] as const as mode (mode)}
@@ -330,9 +329,8 @@
 		</div>
 	</div>
 	<div class="code-block" data-language="ts">
-		<pre>{`import { setThemeMode } from '@keenmate/svelte-treeview';   // or from web-components-core
-setThemeMode('dark');   // every Keenmate component on the page
-setThemeMode('auto');   // back to detection (page / themeSource signal)`}</pre>
+		<pre>{`window.components.theme = 'dark';   // every Keenmate component on the page
+window.components.theme = 'auto';   // back to detection (page / themeSource signal)`}</pre>
 	</div>
 </div>
 
@@ -385,11 +383,11 @@ setThemeMode('auto');   // back to detection (page / themeSource signal)`}</pre>
 
 <!-- IG03 · Breakpoints -->
 <div class="card">
-	<h2>IG03 · Breakpoints — <code>configureBreakpoints()</code></h2>
+	<h2>IG03 · Breakpoints — <code>window.components.breakpoints</code></h2>
 	<p class="description">
-		The breakpoint table is page-wide too: <code>configureBreakpoints()</code> through any copy of
-		core moves every component's buckets, and fires <code>km-breakpoints-change</code> so the other
-		copies (the multiselect's bundled one included) recompute. Without a call, the lines come from
+		The breakpoint table is page-wide too: the page setting <code>window.components.breakpoints</code>
+		moves every component's buckets, and fires <code>km-breakpoints-change</code> so the other
+		copies (the multiselect's bundled one included) recompute. Unset (<code>null</code>), the lines come from
 		<code>--base-breakpoint-mobile</code> / <code>-tablet</code>, else 768 / 1024.
 	</p>
 	<div class="controls">

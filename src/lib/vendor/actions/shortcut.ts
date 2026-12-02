@@ -13,10 +13,10 @@ import { getEnvironment } from '../core/environment/environment.js';
 /** One key press with its modifiers. `key` is lower-case for single characters. */
 export interface KeyChord {
   key: string;
-  ctrl: boolean;
-  shift: boolean;
-  alt: boolean;
-  meta: boolean;
+  isCtrlPressed: boolean;
+  isShiftPressed: boolean;
+  isAltPressed: boolean;
+  isMetaPressed: boolean;
 }
 
 export interface ShortcutOptions {
@@ -25,14 +25,14 @@ export interface ShortcutOptions {
 }
 
 const MODIFIERS: Record<string, keyof Omit<KeyChord, 'key'> | 'mod'> = {
-  ctrl: 'ctrl',
-  control: 'ctrl',
-  shift: 'shift',
-  alt: 'alt',
-  option: 'alt',
-  meta: 'meta',
-  cmd: 'meta',
-  command: 'meta',
+  ctrl: 'isCtrlPressed',
+  control: 'isCtrlPressed',
+  shift: 'isShiftPressed',
+  alt: 'isAltPressed',
+  option: 'isAltPressed',
+  meta: 'isMetaPressed',
+  cmd: 'isMetaPressed',
+  command: 'isMetaPressed',
   mod: 'mod',
 };
 
@@ -64,12 +64,12 @@ function splitChord(text: string): string[] {
 
 /** Parse one chord (`'Ctrl+Shift+Z'`); `null` when it names no key. */
 export function parseKeyChord(text: string, opts?: ShortcutOptions): KeyChord | null {
-  const chord: KeyChord = { key: '', ctrl: false, shift: false, alt: false, meta: false };
+  const chord: KeyChord = { key: '', isCtrlPressed: false, isShiftPressed: false, isAltPressed: false, isMetaPressed: false };
   for (const raw of splitChord(text.trim())) {
     const part = raw.trim();
     if (!part) continue;
     const mod = MODIFIERS[part.toLowerCase()];
-    if (mod === 'mod') chord[isAppleDefault(opts) ? 'meta' : 'ctrl'] = true;
+    if (mod === 'mod') chord[isAppleDefault(opts) ? 'isMetaPressed' : 'isCtrlPressed'] = true;
     else if (mod) chord[mod] = true;
     else {
       const lower = part.toLowerCase();
@@ -100,10 +100,10 @@ function codeFor(key: string): string | undefined {
  * (`'?'` is Shift+/ on most layouts) when the chord lists no modifier at all (`'r'` in a menu matches R).
  */
 export function matchesKeyChord(event: KeyboardEvent, chord: KeyChord): boolean {
-  if (event.ctrlKey !== chord.ctrl || event.altKey !== chord.alt || event.metaKey !== chord.meta) return false;
+  if (event.ctrlKey !== chord.isCtrlPressed || event.altKey !== chord.isAltPressed || event.metaKey !== chord.isMetaPressed) return false;
   const isChar = chord.key.length === 1;
-  const isBare = !chord.ctrl && !chord.alt && !chord.meta && !chord.shift;
-  if (!(isChar && isBare) && event.shiftKey !== chord.shift) return false;
+  const isBare = !chord.isCtrlPressed && !chord.isAltPressed && !chord.isMetaPressed && !chord.isShiftPressed;
+  if (!(isChar && isBare) && event.shiftKey !== chord.isShiftPressed) return false;
   if (event.key.toLowerCase() === chord.key) return true;
   const code = codeFor(chord.key);
   return !!code && event.code === code;
@@ -148,15 +148,15 @@ export function getShortcutKeycaps(shortcut: string | undefined, opts?: Shortcut
   return parseShortcut(shortcut, opts).map((c) => {
     const caps: string[] = [];
     if (isApple) {
-      if (c.ctrl) caps.push('⌃');
-      if (c.alt) caps.push('⌥');
-      if (c.shift) caps.push('⇧');
-      if (c.meta) caps.push('⌘');
+      if (c.isCtrlPressed) caps.push('⌃');
+      if (c.isAltPressed) caps.push('⌥');
+      if (c.isShiftPressed) caps.push('⇧');
+      if (c.isMetaPressed) caps.push('⌘');
     } else {
-      if (c.ctrl) caps.push('Ctrl');
-      if (c.meta) caps.push('Win');
-      if (c.alt) caps.push('Alt');
-      if (c.shift) caps.push('Shift');
+      if (c.isCtrlPressed) caps.push('Ctrl');
+      if (c.isMetaPressed) caps.push('Win');
+      if (c.isAltPressed) caps.push('Alt');
+      if (c.isShiftPressed) caps.push('Shift');
     }
     caps.push(keyLabel(c.key, isApple));
     return caps;
@@ -245,7 +245,7 @@ export function bindShortcuts(
       if (chords.length < presses.length) continue;
       if (!presses.every((p, i) => matchesKeyChord(p, chords[i]!))) continue;
       const first = chords[0]!;
-      const isPlain = !first.ctrl && !first.alt && !first.meta;
+      const isPlain = !first.isCtrlPressed && !first.isAltPressed && !first.isMetaPressed;
       if (typing && isPlain && !b.shouldFireWhileTyping) continue;
       if (b.isEnabled && !b.isEnabled(event)) continue;
       if (chords.length > presses.length) {

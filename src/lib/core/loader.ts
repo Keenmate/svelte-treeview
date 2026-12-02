@@ -18,6 +18,7 @@
  * `.stv__loader` (core's `<prefix>__loader`, drawn from the `--stv-loader-*` tokens).
  */
 import { uiLogger } from '../logger.js';
+import type { LabelsView } from '../vendor/core/locale/labels.js';
 
 /** What the page hook receives — the same shape core passes (`LoaderRenderContext`). */
 export interface LoaderRenderContext {
@@ -31,6 +32,12 @@ export interface LoaderRenderContext {
 	element: HTMLElement;
 	/** The accessible label on the container (`labels.loading`). */
 	label: string;
+	/** The tree's labels (`ctx.labels.text(key)` / `.html(key)`), the same view as core's components pass. */
+	labels: LabelsView<Record<string, string>>;
+	/** The tree is readonly (`isReadonly`). */
+	isReadonly: boolean;
+	/** The tree is disabled (`isDisabled`). */
+	isDisabled: boolean;
 }
 
 /** The page hook's shape (core `RenderLoaderCallback`). May return a cleanup. */
@@ -57,6 +64,9 @@ export function getPageLoaderCallback(): RenderLoaderCallback | undefined {
 export interface PageLoaderParams {
 	hook: RenderLoaderCallback;
 	label: string;
+	labels: LabelsView<Record<string, string>>;
+	isReadonly: boolean;
+	isDisabled: boolean;
 }
 
 /**
@@ -76,7 +86,10 @@ export function pageLoader(node: HTMLElement, params: PageLoaderParams) {
 			context: 'overlay',
 			containerElement: node,
 			element: node.closest<HTMLElement>('.stv__container') ?? node,
-			label: params.label
+			label: params.label,
+			labels: params.labels,
+			isReadonly: params.isReadonly,
+			isDisabled: params.isDisabled
 		});
 		if (typeof result === 'function') cleanup = result;
 	} catch (error) {

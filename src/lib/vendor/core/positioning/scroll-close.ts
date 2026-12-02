@@ -25,8 +25,8 @@ export interface ScrollCloseOptions {
   reference: Element | Rectish;
   /** Is the scroll event inside the layer (its panels)? Those never close it. */
   isInside(event: Event): boolean;
-  /** Called for a scroll that counts (it may be called again; make it idempotent). */
-  scrollCallback(event: Event): void;
+  /** Close the layer: a scroll that counts happened (a job — it may run again; make it idempotent). */
+  closeCallback(event: Event): void;
 }
 
 /** The document plus every shadow root between it and `node`. */
@@ -124,7 +124,7 @@ export function watchScrollClose(opts: ScrollCloseOptions): () => void {
       return;
     }
     if (!hasMoved()) return;
-    opts.scrollCallback(event);
+    opts.closeCallback(event);
   };
   const roots = scrollRoots(element);
   for (const root of roots) root.addEventListener('scroll', onScroll, { capture: true, passive: true });

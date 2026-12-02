@@ -15,6 +15,8 @@
  *
  * In `@layer component`, so a component's `overrides` layer and unlayered consumer CSS win.
  */
+import { renderIcon } from '../dom/render-icon.js';
+import { FOCUS_COLOR, FOCUS_WIDTH } from '../dom/focus-style.js';
 
 /** `var(--_km-sheet-<name>, var(--km-sheet-<name>, <fallback>))` — the 3-layer read. */
 function ks(name: string, fallback: string): string {
@@ -118,6 +120,25 @@ export const SHEET_CHROME_CSS = `
   mask: ${ks('close-icon', `var(--base-icon-close, ${CLOSE_ICON})`)} center / contain no-repeat;
 }
 
+/* The ✕ drawn as the icon close (createSheetHeader with a host): no mask, the icon fills the same box.
+   The sheet's own --km-sheet-close-icon still wins over the built-in glyph (a map / hook icon replaces it). */
+.km-sheet-close--icon::before {
+  content: none;
+}
+
+.km-sheet-close--icon > .km-icon,
+.km-sheet-close--icon > .km-sheet__icon,
+.km-sheet-close--icon > svg,
+.km-sheet-close--icon > img {
+  inline-size: ${ks('close-icon-size', `calc(2 * ${REM})`)};
+  block-size: ${ks('close-icon-size', `calc(2 * ${REM})`)};
+  vertical-align: middle;
+}
+
+.km-sheet-close--icon > .km-icon {
+  --_km-icon-close: ${ks('close-icon', `var(--base-icon-close, ${CLOSE_ICON})`)};
+}
+
 /* Hover only with a real pointer: on touch :hover sticks after a tap, and a sheet opening under a
    resting mouse would show the tint at once. :active is the press feedback on touch. */
 @media (hover: hover) {
@@ -131,8 +152,8 @@ export const SHEET_CHROME_CSS = `
 }
 
 .km-sheet-close:focus-visible {
-  outline: 2px solid ${ks('close-focus-color', 'var(--base-primary-color, #3b82f6)')};
-  outline-offset: -2px;
+  outline: ${FOCUS_WIDTH} solid ${ks('close-focus-color', FOCUS_COLOR)};
+  outline-offset: calc(-1 * ${FOCUS_WIDTH});
 }
 
 /* ── Drawer preset (SPEC §12.9, B14): a non-anchored panel on one edge of the viewport ──────────────
@@ -287,7 +308,8 @@ export const SHEET_CHROME_CSS = `
     border: 1px solid CanvasText;
   }
 
-  .km-sheet-close::before {
+  .km-sheet-close::before,
+  .km-sheet-close--icon > .km-icon {
     background-color: ButtonText;
     forced-color-adjust: none;
   }
@@ -307,6 +329,13 @@ export interface SheetHeaderOptions {
   closeLabel: string;
   /** Runs on a close-button click. */
   closeCallback: () => void;
+  /**
+   * The component host. Given → the ✕ is the icon `close` drawn by `renderIcon` (SPEC §12.33): the host's
+   * `icons` map, the page-wide `window.components.icons` (`'<tag>.close'`, then `'close'`), the icon hooks, else
+   * the built-in ✕ — so a component's icon overrides reach the sheet's close button too. Adopt `ICON_CSS`
+   * into the same root. Omitted → the CSS-mask ✕ (a page-level dialog with no component behind it).
+   */
+  host?: Element | null;
 }
 
 export interface SheetHeader {
@@ -317,8 +346,8 @@ export interface SheetHeader {
 
 /**
  * Builds `.km-sheet-header` > [`.km-sheet-title`] + [your `content`] + `.km-sheet-close` (a `type=button` with an
- * `aria-label`, no text: the ✕ is the CSS mask). Add your own classes / children as needed;
- * adopt `SHEET_CHROME_CSS` into the root it ends up in.
+ * `aria-label`, no text: the ✕ is the icon `close` when `host` is given, else the CSS mask). Add your own classes /
+ * children as needed; adopt `SHEET_CHROME_CSS` (+ `ICON_CSS` with a `host`) into the root it ends up in.
  */
 export function createSheetHeader(opts: SheetHeaderOptions): SheetHeader {
   const header = document.createElement('div');
@@ -335,6 +364,11 @@ export function createSheetHeader(opts: SheetHeaderOptions): SheetHeader {
   close.type = 'button';
   close.className = 'km-sheet-close';
   close.setAttribute('aria-label', opts.closeLabel);
+  if (opts.host) {
+    close.classList.add('km-sheet-close--icon');
+    close.innerHTML = renderIcon('close', { host: opts.host, prefix: 'km-sheet' });
+    close.firstElementChild?.setAttribute('aria-hidden', 'true');
+  }
   close.addEventListener('click', () => opts.closeCallback());
   header.append(close);
   return { header, title, close };

@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createPerfLogger } from './perf-logger.js';
 import { createLoggers } from './create-loggers.js';
+import { captureConsole, cleanup, resetPageState, type ConsoleCapture } from '../testing/index.js';
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('createPerfLogger', () => {
@@ -21,11 +23,11 @@ describe('createPerfLogger', () => {
   });
 
   it('warns and returns 0 when end() has no matching start()', () => {
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const perf = createPerfLogger('PERFC');
     expect(perf.end('missing')).toBe(0);
-    expect(spy).toHaveBeenCalledOnce();
-    expect(String(spy.mock.calls[0]![0])).toContain('%c[PERFC:PERF]');
+    expect(warn.records).toHaveLength(1);
+    expect(String(warn.records[0]!.args[0])).toContain('%c[PERFC:PERF]');
   });
 
   it('summary() and clear() do not throw', () => {
@@ -40,41 +42,40 @@ describe('createPerfLogger', () => {
 // Review L-15.
 describe('createPerfLogger — growth and nesting', () => {
   it('records nothing while PERF is silent (the default warn level)', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const log = captureConsole(['debug', 'log']);
     const perf = createPerfLogger('PERFQUIET');
     for (let i = 0; i < 3; i++) perf.measure('x', () => i);
     perf.summary();
-    expect([...log.mock.calls, ...debug.mock.calls]).toHaveLength(0); // not even "summary — 3 spans"
+    expect(log.records).toHaveLength(0); // not even "summary — 3 spans"
   });
 
   it('maxSpans caps the kept spans (newest win) and the summary counts the dropped ones', () => {
     createLoggers('PERFCAP', ['PERF'] as const).enableLogging('debug');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const perf = createPerfLogger('PERFCAP', { maxSpans: 3, thresholdMs: 1e9 });
     for (let i = 0; i < 5; i++) perf.measure(`s${i}`, () => i);
-    log.mockClear();
+    let log = captureConsole(['debug', 'log']); // from here on (was: mockClear)
     perf.summary();
-    const text = log.mock.calls.map((c) => c.join(' ')).join('\n');
+    const text = log.records.map((r) => r.args.join(' ')).join('\n');
     expect(text).toContain('3 spans (2 older dropped');
     expect(text).toContain('s4');
     expect(text).not.toContain('s0:');
     perf.clear();
-    log.mockClear();
+    log.restore();
+    log = captureConsole(['debug', 'log']);
     perf.measure('again', () => 0);
     perf.summary();
-    expect(log.mock.calls.map((c) => c.join(' ')).join('\n')).not.toContain('dropped');
+    expect(log.records.map((r) => r.args.join(' ')).join('\n')).not.toContain('dropped');
   });
 
   it('a nested start() of the same label is closed in order, not overwritten', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); // bound when the logger is created
+    const warn = captureConsole(['warn']);
     const perf = createPerfLogger('PERFNEST');
     perf.start('render');
     perf.start('render');
     expect(perf.end('render')).toBeGreaterThanOrEqual(0);
     expect(perf.end('render')).toBeGreaterThanOrEqual(0);
     expect(perf.end('render')).toBe(0); // both closed — the third has no start
-    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.records).toHaveLength(1);
   });
 
   it('measure() still times a throwing function', () => {
@@ -84,11 +85,11 @@ describe('createPerfLogger — growth and nesting', () => {
 });
 
 describe('createPerfLogger — items, metadata, threshold, async, counters, summaries', () => {
-  const lines = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.map((c) => c.slice(2).join(' '));
+  const lines = (log: ConsoleCapture) => log.records.map((r) => r.args.slice(2).join(' '));
 
   it('itemCount adds per-item time and items/sec; metadata is appended', () => {
     createLoggers('PERFITEMS', ['PERF'] as const).enableLogging('debug');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const log = captureConsole(['debug', 'log']);
     const perf = createPerfLogger('PERFITEMS');
     expect(perf.isEnabled).toBe(true);
     perf.start('index', { tree: 'a' });
@@ -99,13 +100,13 @@ describe('createPerfLogger — items, metadata, threshold, async, counters, summ
 
   it('a threshold hides short spans', () => {
     createLoggers('PERFTHRESH', ['PERF'] as const).enableLogging('debug');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const log = captureConsole(['debug', 'log']);
     const perf = createPerfLogger('PERFTHRESH', { thresholdMs: 1e9 });
     perf.measure('fast', () => 1);
-    expect(log).not.toHaveBeenCalled();
+    expect(log.records).toHaveLength(0);
     perf.setThreshold(0);
     perf.measure('fast', () => 1);
-    expect(log).toHaveBeenCalledOnce();
+    expect(log.records).toHaveLength(1);
   });
 
   it('measureAsync times until the promise settles and returns its value', async () => {
@@ -116,14 +117,14 @@ describe('createPerfLogger — items, metadata, threshold, async, counters, summ
 
   it('count() and summarize() report through summary lines', () => {
     createLoggers('PERFCOUNT', ['PERF'] as const).enableLogging('debug');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const log = captureConsole(['debug', 'log']);
     const perf = createPerfLogger('PERFCOUNT');
     perf.count('lookup');
     perf.count('lookup', 2);
     perf.summary('grid');
     expect(lines(log).join('\n')).toContain('lookup: ×2 (2.00ms)');
-    log.mockClear();
+    const from = log.records.length; // (was: mockClear)
     perf.summarize('tree #a', { parse: 10, render: 30 }, 4);
-    expect(lines(log)[0]).toBe('tree #a — 40.00ms total | 4 items | 10.00ms/item | 100 items/sec: parse 10.00ms, render 30.00ms');
+    expect(lines(log)[from]).toBe('tree #a — 40.00ms total | 4 items | 10.00ms/item | 100 items/sec: parse 10.00ms, render 30.00ms');
   });
 });

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetAdoptedStyles, adoptStyles, createStyleElement } from './adopt-styles.js';
+import { adoptStyles, createStyleElement } from './adopt-styles.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
-// jsdom 31 constructs + adopts sheets, so the `<style>` fallback (the observable behaviour is
-// identical either way) is forced: a `CSSStyleSheet` that can't `replaceSync` fails the
-// once-per-window probe, as in a browser without constructable stylesheets. (= core's test since
-// rc28; this copy keeps its own __resetAdoptedStyles until the vendored files are re-synced.)
+// jsdom 31 constructs + adopts sheets, so the `<style>` fallback (the observable behaviour
+// is identical either way) is forced: a `CSSStyleSheet` that can't `replaceSync` fails the
+// once-per-window probe, as in a browser without constructable stylesheets.
 function withoutConstructableSheets(): void {
   vi.stubGlobal(
     'CSSStyleSheet',
@@ -12,7 +12,7 @@ function withoutConstructableSheets(): void {
       replaceSync(): void {
         throw new TypeError('constructable stylesheets unsupported');
       }
-    }
+    },
   );
 }
 
@@ -22,14 +22,14 @@ function shadow(): ShadowRoot {
   return host.attachShadow({ mode: 'open' });
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('adoptStyles', () => {
   beforeEach(withoutConstructableSheets);
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    __resetAdoptedStyles();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('injects the CSS into the root', () => {
     const root = shadow();
@@ -71,10 +71,7 @@ describe('adoptStyles', () => {
 
 // Review D-03 / D-19 / D-29.
 describe('adoptStyles — re-adoption and the constructable path', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    __resetAdoptedStyles();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('fallback: a <style> removed by a re-render is added again', () => {
     withoutConstructableSheets();
@@ -85,7 +82,7 @@ describe('adoptStyles — re-adoption and the constructable path', () => {
     expect(root.querySelectorAll('style')).toHaveLength(1);
   });
 
-  /** A minimal constructable sheet + an adoptedStyleSheets slot on the root (jsdom has neither). */
+  /** A minimal, inspectable constructable sheet + a plain-array adoptedStyleSheets slot on the root. */
   function constructableRoot(): ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] } {
     class FakeSheet {
       css = '';

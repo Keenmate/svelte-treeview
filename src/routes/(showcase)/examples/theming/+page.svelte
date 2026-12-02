@@ -248,7 +248,7 @@
 		nearest ancestor signal, read here via <code>themeSource="closest"</code>, else the page's own
 		<code>&lt;html data-theme&gt;</code> — the header switch) → the inherited
 		<code>color-scheme</code> → the OS preference. It's the same Keenmate core detection every web-*
-		component uses (<code>setThemeMode()</code> forces it page-wide). The OS
+		component uses (<code>window.components.theme</code> forces it page-wide). The OS
 		<code>prefers-color-scheme</code> can't be set from JavaScript — flip it in your OS or the dev
 		tools. The demo lives in its own scope, so these controls never touch the header switch.
 	</p>

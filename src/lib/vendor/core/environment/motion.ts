@@ -158,3 +158,9 @@ export function observePageMotion(listener: (level: Motion) => void): () => void
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/** @internal Test hook (`resetPageState`): page level back to `'auto'` (and `<html data-motion>` as the author had it), without notifying. */
+export function __resetMotion(): void {
+  state().level = 'auto';
+  setHtmlMotionLevel('auto');
+}
